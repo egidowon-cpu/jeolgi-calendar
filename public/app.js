@@ -1,33 +1,413 @@
-const $=id=>document.getElementById(id), date=(y,m,d)=>new Date(y,m,d,12), add=(d,n)=>date(d.getFullYear(),d.getMonth(),d.getDate()+n), key=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`, diff=(a,b)=>Math.round((a-b)/86400000), fmt=d=>d.toLocaleDateString('ko-KR',{dateStyle:'full'}), nth=(y,m,n)=>{let d=date(y,m,1);return add(d,(7-d.getDay())%7+7*(n-1))};let now=new Date(),selected=date(now.getFullYear(),now.getMonth(),now.getDate()),view=date(selected.getFullYear(),selected.getMonth(),1),settings=JSON.parse(localStorage.getItem('jeolgi-settings')||'{}'),bulletins={};const colors={purple:'#70204e',white:'#98712d',green:'#456d50',red:'#a83939'};function easter(y){let a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),v=h+l-7*m+114;return date(y,Math.floor(v/31)-1,v%31+1)}function advent(y){let d=date(y,10,27);return add(d,(7-d.getDay())%7)}function info(d){let y=d.getFullYear(),e=easter(y),a=advent(y),p=add(e,49),s=add(d,-d.getDay()),n=diff(d,e),name='성령강림 후',color='green',verse='요한복음 15:5',desc='그리스도 안에서 믿음으로 살아가는 시간입니다.',theme='그리스도 안에 거하는 삶',prayer='믿음과 사랑으로 자라는 교회',hymns=[],reading='';if(d>=a&&d<date(y,11,25)){let w=Math.floor(diff(d,a)/7);name=`대림절 ${['첫째','둘째','셋째','넷째'][w]} 주일`;color='purple';verse=['이사야 2:1-5','이사야 11:1-10','이사야 35:1-10','마태복음 1:18-25'][w];desc='오실 그리스도를 기다리며 마음을 밝히는 시간입니다.';theme='깨어 기다리는 소망';prayer='평화의 길을 준비하는 교회';if(w===0){reading='교독문 115번 · 구주강림(1)';hymns=['104장 곧 오소서 임마누엘','105장 오랫동안 기다리던','115장 기쁘다 구주 오셨네']}}else if(d>=date(y,11,25)||d<date(y,0,6)){name='성탄절';color='white';verse='누가복음 2:1-20';desc='우리에게 오신 예수 그리스도를 기뻐합니다.'}else if(n>=-46&&n<0){name=n===-46?'재의 수요일':n===-7?'종려주일':n===-3?'성목요일':n===-2?'성금요일':n>=-7?'고난주간':`사순절 ${Math.max(1,Math.floor((n+42)/7)+1)}주`;color='purple';verse='이사야 53:4-6';desc='예수 그리스도의 십자가를 묵상합니다.'}else if(n>=0&&n<49){name=n===0?'부활주일':n===39?'승천일':`부활절 제${Math.floor(n/7)+1}주`;color='white';verse='고린도전서 15:20-24';desc='부활하신 예수 그리스도를 기뻐합니다.'}else if(n>=49&&n<56){name='성령강림주일';color='red';verse='사도행전 2:1-4'}else if(n>=56&&n<63){name='삼위일체주일';color='white';verse='마태복음 28:19'}else if(d>p){name=`성령강림 후 제${Math.floor(diff(s,p)/7)}주일`;if(key(s)===key(add(a,-7)))name='왕이신 그리스도 주일'}else{name=key(d)===`${y}-01-06`?'주현절':`주현절 후`;verse='마태복음 2:1-12'}let comm=key(d)===(settings[y]?.harvest||key(nth(y,6,1)))?'맥추감사주일':key(d)===(settings[y]?.thanks||key(nth(y,10,3)))?'추수감사주일':'';return {name,color,verse,desc,theme,prayer,hymns,reading,comm}}const fixed={'01-01':'신정','03-01':'삼일절','05-05':'어린이날','06-06':'현충일','08-15':'광복절','10-03':'개천절','10-09':'한글날','12-25':'성탄절'};const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));function render(){let t=info(now);$('hero').style.setProperty('--season',colors[t.color]);$('hero').innerHTML=`<p class="eyebrow">장로교 공통 예배력 · ${fmt(now)}</p><h1>${t.name}</h1><p>${t.desc}</p><p>오늘의 말씀<br><strong>${t.verse}</strong></p>`;$('month').textContent=`${view.getFullYear()}년 ${view.getMonth()+1}월`;$('calendar').innerHTML=['일','월','화','수','목','금','토'].map((x,i)=>`<div class="weekday ${i===0?'sun':i===6?'sat':''}">${x}</div>`).join('');let start=add(view,-view.getDay());for(let i=0;i<42;i++){let d=add(start,i),v=info(d),w=d.getDay(),h=fixed[key(d).slice(5)],b=document.createElement('button');b.className=`day ${w===0||h?'sun':w===6?'sat':''} ${d.getMonth()!==view.getMonth()?'other':''} ${key(d)===key(selected)?'selected':''}`;b.innerHTML=`<span>${d.getDate()}</span>${h?`<small>${h}</small>`:''}${v.comm?`<small style="color:#98712d">${v.comm}</small>`:''}${w===0?`<small style="color:${colors[v.color]}">${v.name}</small>`:w===4||w===6?`<small style="color:${w===4?'#436383':'#79644e'}">${w===4?'목요':'토요'}집회</small>`:`<i style="background:${colors[v.color]}"></i>`}`;b.onclick=()=>{selected=d;view=date(d.getFullYear(),d.getMonth(),1);render()};$('calendar').append(b)}let v=info(selected),w=selected.getDay(),b=bulletins[key(selected)]||{},service=w===0?'주일예배':w===4?'목요집회':w===6?'토요집회':'';$('detail').style.setProperty('--detail',colors[v.color]);$('detail').innerHTML=`<small>${fmt(selected)}</small><h2>${v.comm||v.name}</h2><p>${v.desc}</p>${service?`<div class="bulletin"><small>주보</small><h3>${esc(b.name||service)}</h3><div class="fields">${[['예배 시간',b.time||(w===0?'11:00':'20:00')],['설교 제목',b.title],['본문 구절',b.verse],['설교자',b.preacher],['사회자',b.leader],['준비찬양',b.praise],['대표기도자',b.prayer]].map(([l,x])=>`<div><small>${l}</small><strong>${esc(x||'등록 전')}</strong></div>`).join('')}</div></div>`:''}<section><small>추천 말씀</small><h3>${v.verse}</h3><a href="https://www.bskorea.or.kr/" target="_blank" rel="noopener">대한성서공회에서 성경 열기 ↗</a></section><section><small>추천 교독문</small><p>${v.reading||'추후 등록'}</p><small>추천 찬송가</small><p>${v.hymns.join('<br>')||'추후 등록'}</p></section><section><small>설교 주제</small><h3>${v.theme}</h3><small>기도 주제</small><h3>${v.prayer}</h3></section><button onclick="openAlerts()">매일 절기 알림 설정</button>`}function modal(html){$('modal').innerHTML='<button style="float:right" onclick="document.getElementById(\'modal\').close()">✕</button>'+html;$('modal').showModal()}$('prev').onclick=()=>{view=date(view.getFullYear(),view.getMonth()-1,1);render()};$('next').onclick=()=>{view=date(view.getFullYear(),view.getMonth()+1,1);render()};$('today').onclick=()=>{selected=date(now.getFullYear(),now.getMonth(),now.getDate());view=date(now.getFullYear(),now.getMonth(),1);render()};document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>['calendarPage','youtubePage','introPage'].forEach(id=>$(id).classList.toggle('hidden',id!==b.dataset.tab)));$('search').oninput=()=>{let q=$('search').value.trim();$('results').replaceChildren();if(!q)return;let y=view.getFullYear();for(let d=date(y,0,1);d.getFullYear()===y;d=add(d,1)){let v=info(d);if((d.getDay()===0||v.comm||['재의 수요일','성금요일','승천일','성목요일'].includes(v.name))&&(v.name+v.comm).includes(q)){let b=document.createElement('button');b.textContent=key(d)+' '+(v.comm||v.name);b.onclick=()=>{selected=d;view=date(y,d.getMonth(),1);$('search').value='';$('results').replaceChildren();render()};$('results').append(b)}}};function save(){localStorage.setItem('jeolgi-settings',JSON.stringify(settings));render()}$('settings').onclick=()=>{let y=view.getFullYear();modal(`<p class="eyebrow">교회별 맞춤 설정</p><h2>${y}년 달력 설정</h2><label>맥추감사주일<input type="date" id="harvest" value="${settings[y]?.harvest||key(nth(y,6,1))}"></label><label>추수감사주일<input type="date" id="thanks" value="${settings[y]?.thanks||key(nth(y,10,3))}"></label><button class="primary" id="saveSettings">날짜 저장</button> <button id="reset">기본값으로</button><h3>설정 백업</h3><button id="backup">백업 저장</button><label>백업 불러오기<input type="file" id="restore" accept="application/json"></label>`);$('saveSettings').onclick=()=>{if(![$('harvest').value,$('thanks').value].every(x=>x.startsWith(y+'-')))return alert('해당 연도 날짜를 선택하세요.');settings[y]={harvest:$('harvest').value,thanks:$('thanks').value};save();$('modal').close()};$('reset').onclick=()=>{delete settings[y];save();$('modal').close()};$('backup').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(settings)],{type:'application/json'}));a.download='jeolgi-settings.json';a.click();URL.revokeObjectURL(a.href)};$('restore').onchange=async()=>{try{let x=JSON.parse(await $('restore').files[0].text());if(!x||typeof x!=='object'||Array.isArray(x)||!Object.entries(x).every(([y,v])=>/^\d{4}$/.test(y)&&v&&['harvest','thanks'].every(k=>typeof v[k]==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v[k]))))throw Error();settings=x;save();$('modal').close()}catch{alert('올바른 설정 파일이 아닙니다.')}}};function openAlerts(){modal('<h2>절기 알림 설정</h2><p>매일 푸시 알림은 서버 연결 후 제공됩니다. 현재 버전에서는 실제 알림이 발송되지 않습니다.</p>')}$('alerts').onclick=openAlerts;$('admin').onclick=()=>{modal('<h2>주보 관리</h2><p>관리자 인증 및 공유 데이터베이스 연결 후 활성화됩니다. 현재 공개 초안에서는 주보 수정이 비활성화되어 있습니다.</p>')};render();if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+const $ = (id) => document.getElementById(id),
+  date = (y, m, d) => new Date(y, m, d, 12),
+  add = (d, n) => date(d.getFullYear(), d.getMonth(), d.getDate() + n),
+  key = (d) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`,
+  diff = (a, b) => Math.round((a - b) / 86400000),
+  fmt = (d) => d.toLocaleDateString("ko-KR", { dateStyle: "full" }),
+  nth = (y, m, n) => {
+    let d = date(y, m, 1);
+    return add(d, ((7 - d.getDay()) % 7) + 7 * (n - 1));
+  };
+let now = new Date(),
+  selected = date(now.getFullYear(), now.getMonth(), now.getDate()),
+  view = date(selected.getFullYear(), selected.getMonth(), 1),
+  settings = JSON.parse(localStorage.getItem("jeolgi-settings") || "{}"),
+  bulletins = {};
+const colors = {
+  purple: "#70204e",
+  white: "#98712d",
+  green: "#456d50",
+  red: "#a83939",
+};
+function easter(y) {
+  let a = y % 19,
+    b = Math.floor(y / 100),
+    c = y % 100,
+    d = Math.floor(b / 4),
+    e = b % 4,
+    f = Math.floor((b + 8) / 25),
+    g = Math.floor((b - f + 1) / 3),
+    h = (19 * a + b - d - g + 15) % 30,
+    i = Math.floor(c / 4),
+    k = c % 4,
+    l = (32 + 2 * e + 2 * i - h - k) % 7,
+    m = Math.floor((a + 11 * h + 22 * l) / 451),
+    v = h + l - 7 * m + 114;
+  return date(y, Math.floor(v / 31) - 1, (v % 31) + 1);
+}
+function advent(y) {
+  let d = date(y, 10, 27);
+  return add(d, (7 - d.getDay()) % 7);
+}
+const ordinal = (number) =>
+  [
+    "",
+    "첫째",
+    "둘째",
+    "셋째",
+    "넷째",
+    "다섯째",
+    "여섯째",
+    "일곱째",
+    "여덟째",
+    "아홉째",
+    "열째",
+    "열한째",
+    "열두째",
+    "열셋째",
+    "열넷째",
+    "열다섯째",
+    "열여섯째",
+    "열일곱째",
+    "열여덟째",
+    "열아홉째",
+    "스무째",
+    "스물한째",
+    "스물두째",
+    "스물셋째",
+    "스물넷째",
+    "스물다섯째",
+  ][number] || `제${number}`;
+
+function info(d) {
+  const y = d.getFullYear();
+  const e = easter(y);
+  const a = advent(y);
+  const p = add(e, 49);
+  const s = add(d, -d.getDay());
+  const n = diff(d, e);
+  const isSunday = d.getDay() === 0;
+  let name = "주현절기";
+  let color = "green";
+  let verse = "요한복음 15:5";
+  let desc = "그리스도 안에서 믿음으로 살아가는 시간입니다.";
+  let theme = "그리스도 안에 거하는 삶";
+  let prayer = "믿음과 사랑으로 자라는 교회";
+  let hymns = [];
+  let reading = "";
+
+  if (d >= a && d < date(y, 11, 25)) {
+    const week = Math.floor(diff(d, a) / 7) + 1;
+    name = `대림절 ${ordinal(week)} ${isSunday ? "주일" : "주간"}`;
+    color = "purple";
+    verse = [
+      "이사야 2:1-5",
+      "이사야 11:1-10",
+      "이사야 35:1-10",
+      "마태복음 1:18-25",
+    ][week - 1];
+    desc = "오실 그리스도를 기다리며 마음을 밝히는 시간입니다.";
+    theme = "깨어 기다리는 소망";
+    prayer = "평화의 길을 준비하는 교회";
+    if (week === 1) {
+      reading = "교독문 115번 · 구주강림(1)";
+      hymns = [
+        "104장 곧 오소서 임마누엘",
+        "105장 오랫동안 기다리던",
+        "115장 기쁘다 구주 오셨네",
+      ];
+    }
+  } else if (key(d) === `${y}-12-25`) {
+    name = "성탄절";
+    color = "white";
+    verse = "누가복음 2:1-20";
+    desc = "우리에게 오신 예수 그리스도를 기뻐합니다.";
+  } else if (d > date(y, 11, 25) || d < date(y, 0, 6)) {
+    name = isSunday ? "주일" : "성탄절기";
+    color = "white";
+    verse = "누가복음 2:1-20";
+    desc = "우리에게 오신 예수 그리스도를 기뻐합니다.";
+  } else if (n >= -46 && n < 0) {
+    const week = Math.max(1, Math.floor((n + 42) / 7) + 1);
+    if (n === -46) name = "재의 수요일";
+    else if (n === -7) name = "종려주일 · 고난주일";
+    else if (n === -3) name = "성목요일";
+    else if (n === -2) name = "성금요일";
+    else if (n >= -7) name = "고난주간";
+    else name = `사순절 ${ordinal(week)} ${isSunday ? "주일" : "주간"}`;
+    color = "purple";
+    verse = "이사야 53:4-6";
+    desc = "예수 그리스도의 십자가를 묵상합니다.";
+  } else if (n >= 0 && n < 49) {
+    if (n === 0) name = "부활절";
+    else if (n === 39) name = "승천일";
+    else name = isSunday ? "주일" : "부활절기";
+    color = "white";
+    verse = "고린도전서 15:20-24";
+    desc = "부활하신 예수 그리스도를 기뻐합니다.";
+  } else if (n === 49) {
+    name = "성령강림주일";
+    color = "red";
+    verse = "사도행전 2:1-4";
+  } else if (d > p) {
+    name = isSunday ? "주일" : "성령강림절 후 주간";
+    if (diff(s, p) === 7 && isSunday) {
+      name = "삼위일체주일";
+      color = "white";
+      verse = "마태복음 28:19";
+    }
+    if (key(s) === key(add(a, -7))) {
+      name = isSunday ? "왕이신 그리스도의 주일" : "왕이신 그리스도의 주간";
+      color = "white";
+    }
+  } else {
+    const epiphany = date(y, 0, 6);
+    const lastSunday = add(e, -49);
+    if (key(d) === key(epiphany)) {
+      name = "주현절";
+      color = "white";
+    } else if (isSunday && key(d) === key(lastSunday)) {
+      name = "주님의 산상변모일";
+      color = "white";
+    } else if (isSunday) {
+      name = "주일";
+    } else {
+      name = "주현절기";
+    }
+    verse = "마태복음 2:1-12";
+  }
+
+  const comm =
+    key(d) === (settings[y]?.harvest || key(nth(y, 6, 1)))
+      ? "맥추감사주일"
+      : key(d) === (settings[y]?.thanks || key(nth(y, 10, 3)))
+        ? "추수감사주일"
+        : "";
+  return { name, color, verse, desc, theme, prayer, hymns, reading, comm };
+}
+const fixed = {
+  "01-01": "신정",
+  "03-01": "삼일절",
+  "05-05": "어린이날",
+  "06-06": "현충일",
+  "08-15": "광복절",
+  "10-03": "개천절",
+  "10-09": "한글날",
+  "12-25": "성탄절",
+};
+const esc = (s) =>
+  String(s ?? "").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
+function render() {
+  let t = info(now);
+  $("hero").style.setProperty("--season", colors[t.color]);
+  $("hero").innerHTML =
+    `<p class="eyebrow">장로교 공통 예배력 · ${fmt(now)}</p><h1>${t.name}</h1><p>${t.desc}</p><p>오늘의 말씀<br><strong>${t.verse}</strong></p>`;
+  $("month").textContent = `${view.getFullYear()}년 ${view.getMonth() + 1}월`;
+  $("calendar").innerHTML = ["일", "월", "화", "수", "목", "금", "토"]
+    .map(
+      (x, i) =>
+        `<div class="weekday ${i === 0 ? "sun" : i === 6 ? "sat" : ""}">${x}</div>`,
+    )
+    .join("");
+  let start = add(view, -view.getDay());
+  for (let i = 0; i < 42; i++) {
+    let d = add(start, i),
+      v = info(d),
+      w = d.getDay(),
+      h = fixed[key(d).slice(5)],
+      b = document.createElement("button");
+    b.className = `day ${w === 0 || h ? "sun" : w === 6 ? "sat" : ""} ${d.getMonth() !== view.getMonth() ? "other" : ""} ${key(d) === key(selected) ? "selected" : ""}`;
+    b.innerHTML = `<span>${d.getDate()}</span>${h ? `<small>${h}</small>` : ""}${v.comm ? `<small style="color:#98712d">${v.comm}</small>` : ""}${w === 0 ? `<small style="color:${colors[v.color]}">${v.name}</small>` : w === 4 || w === 6 ? `<small style="color:${w === 4 ? "#436383" : "#79644e"}">${w === 4 ? "목요" : "토요"}집회</small>` : `<i style="background:${colors[v.color]}"></i>`}`;
+    b.onclick = () => {
+      selected = d;
+      view = date(d.getFullYear(), d.getMonth(), 1);
+      render();
+    };
+    $("calendar").append(b);
+  }
+  let v = info(selected),
+    w = selected.getDay(),
+    b = bulletins[key(selected)] || {},
+    service =
+      w === 0 ? "주일예배" : w === 4 ? "목요집회" : w === 6 ? "토요집회" : "";
+  $("detail").style.setProperty("--detail", colors[v.color]);
+  $("detail").innerHTML =
+    `<small>${fmt(selected)}</small><h2>${v.comm || v.name}</h2><p>${v.desc}</p>${
+      service
+        ? `<div class="bulletin"><small>주보</small><h3>${esc(b.name || service)}</h3><div class="fields">${[
+            ["예배 시간", b.time || (w === 0 ? "11:00" : "20:00")],
+            ["설교 제목", b.title],
+            ["본문 구절", b.verse],
+            ["설교자", b.preacher],
+            ["사회자", b.leader],
+            ["준비찬양", b.praise],
+            ["대표기도자", b.prayer],
+          ]
+            .map(
+              ([l, x]) =>
+                `<div><small>${l}</small><strong>${esc(x || "등록 전")}</strong></div>`,
+            )
+            .join("")}</div></div>`
+        : ""
+    }<section><small>추천 말씀</small><h3>${v.verse}</h3><a href="https://www.bskorea.or.kr/" target="_blank" rel="noopener">대한성서공회에서 성경 열기 ↗</a></section><section><small>추천 교독문</small><p>${v.reading || "추후 등록"}</p><small>추천 찬송가</small><p>${v.hymns.join("<br>") || "추후 등록"}</p></section><section><small>설교 주제</small><h3>${v.theme}</h3><small>기도 주제</small><h3>${v.prayer}</h3></section><button onclick="openAlerts()">매일 절기 알림 설정</button>`;
+}
+function modal(html) {
+  $("modal").innerHTML =
+    '<button style="float:right" onclick="document.getElementById(\'modal\').close()">✕</button>' +
+    html;
+  $("modal").showModal();
+}
+$("prev").onclick = () => {
+  view = date(view.getFullYear(), view.getMonth() - 1, 1);
+  render();
+};
+$("next").onclick = () => {
+  view = date(view.getFullYear(), view.getMonth() + 1, 1);
+  render();
+};
+$("today").onclick = () => {
+  selected = date(now.getFullYear(), now.getMonth(), now.getDate());
+  view = date(now.getFullYear(), now.getMonth(), 1);
+  render();
+};
+document
+  .querySelectorAll("[data-tab]")
+  .forEach(
+    (b) =>
+      (b.onclick = () =>
+        ["calendarPage", "youtubePage", "introPage"].forEach((id) =>
+          $(id).classList.toggle("hidden", id !== b.dataset.tab),
+        )),
+  );
+$("search").oninput = () => {
+  let q = $("search").value.trim();
+  $("results").replaceChildren();
+  if (!q) return;
+  let y = view.getFullYear();
+  for (let d = date(y, 0, 1); d.getFullYear() === y; d = add(d, 1)) {
+    let v = info(d);
+    if (
+      (d.getDay() === 0 ||
+        v.comm ||
+        ["재의 수요일", "성금요일", "승천일", "성목요일"].includes(v.name)) &&
+      (v.name + v.comm).includes(q)
+    ) {
+      let b = document.createElement("button");
+      b.textContent = key(d) + " " + (v.comm || v.name);
+      b.onclick = () => {
+        selected = d;
+        view = date(y, d.getMonth(), 1);
+        $("search").value = "";
+        $("results").replaceChildren();
+        render();
+      };
+      $("results").append(b);
+    }
+  }
+};
+function save() {
+  localStorage.setItem("jeolgi-settings", JSON.stringify(settings));
+  render();
+}
+$("settings").onclick = () => {
+  let y = view.getFullYear();
+  modal(
+    `<p class="eyebrow">교회별 맞춤 설정</p><h2>${y}년 달력 설정</h2><label>맥추감사주일<input type="date" id="harvest" value="${settings[y]?.harvest || key(nth(y, 6, 1))}"></label><label>추수감사주일<input type="date" id="thanks" value="${settings[y]?.thanks || key(nth(y, 10, 3))}"></label><button class="primary" id="saveSettings">날짜 저장</button> <button id="reset">기본값으로</button><h3>설정 백업</h3><button id="backup">백업 저장</button><label>백업 불러오기<input type="file" id="restore" accept="application/json"></label>`,
+  );
+  $("saveSettings").onclick = () => {
+    if (
+      ![$("harvest").value, $("thanks").value].every((x) =>
+        x.startsWith(y + "-"),
+      )
+    )
+      return alert("해당 연도 날짜를 선택하세요.");
+    settings[y] = { harvest: $("harvest").value, thanks: $("thanks").value };
+    save();
+    $("modal").close();
+  };
+  $("reset").onclick = () => {
+    delete settings[y];
+    save();
+    $("modal").close();
+  };
+  $("backup").onclick = () => {
+    let a = document.createElement("a");
+    a.href = URL.createObjectURL(
+      new Blob([JSON.stringify(settings)], { type: "application/json" }),
+    );
+    a.download = "jeolgi-settings.json";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  $("restore").onchange = async () => {
+    try {
+      let x = JSON.parse(await $("restore").files[0].text());
+      if (
+        !x ||
+        typeof x !== "object" ||
+        Array.isArray(x) ||
+        !Object.entries(x).every(
+          ([y, v]) =>
+            /^\d{4}$/.test(y) &&
+            v &&
+            ["harvest", "thanks"].every(
+              (k) =>
+                typeof v[k] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v[k]),
+            ),
+        )
+      )
+        throw Error();
+      settings = x;
+      save();
+      $("modal").close();
+    } catch {
+      alert("올바른 설정 파일이 아닙니다.");
+    }
+  };
+};
+function openAlerts() {
+  modal(
+    "<h2>절기 알림 설정</h2><p>매일 푸시 알림은 서버 연결 후 제공됩니다. 현재 버전에서는 실제 알림이 발송되지 않습니다.</p>",
+  );
+}
+$("alerts").onclick = openAlerts;
+$("admin").onclick = () => {
+  modal(
+    "<h2>주보 관리</h2><p>관리자 인증 및 공유 데이터베이스 연결 후 활성화됩니다. 현재 공개 초안에서는 주보 수정이 비활성화되어 있습니다.</p>",
+  );
+};
+render();
+if ("serviceWorker" in navigator)
+  navigator.serviceWorker.register("/sw.js").catch(() => {});
 async function loadYoutubeVideos() {
-  const page = document.getElementById('youtubePage');
+  const page = document.getElementById("youtubePage");
   if (!page) return;
 
-  let container = document.getElementById('youtubeVideos');
+  let container = document.getElementById("youtubeVideos");
 
   if (!container) {
-    container = document.createElement('div');
-    container.id = 'youtubeVideos';
+    container = document.createElement("div");
+    container.id = "youtubeVideos";
     page.appendChild(container);
   }
 
-  container.innerHTML = '<p>영상을 불러오는 중입니다...</p>';
+  container.innerHTML = "<p>영상을 불러오는 중입니다...</p>";
 
   try {
-    const response = await fetch('/api/youtube');
-    if (!response.ok) throw new Error('API 오류');
+    const response = await fetch("/api/youtube");
+    if (!response.ok) throw new Error("API 오류");
 
     const data = await response.json();
 
     if (!Array.isArray(data.videos)) {
-      throw new Error('영상 정보 오류');
+      throw new Error("영상 정보 오류");
     }
 
     container.innerHTML = `
     
       <p>최신 설교 및 말씀 영상</p>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:20px;">
-        ${data.videos.filter(v => /^[A-Za-z0-9_-]{11}$/.test(v.id)).map(v => `
+        ${data.videos
+          .filter((v) => /^[A-Za-z0-9_-]{11}$/.test(v.id))
+          .map(
+            (v) => `
           <article style="border:1px solid #ddd;border-radius:14px;overflow:hidden;">
             <a href="https://www.youtube.com/watch?v=${v.id}"
                target="_blank" rel="noopener noreferrer">
@@ -39,7 +419,7 @@ async function loadYoutubeVideos() {
             <div style="padding:14px;">
               <strong>${esc(v.title)}</strong>
               <p style="font-size:12px;opacity:0.7;">
-                ${new Date(v.publishedAt).toLocaleDateString('ko-KR')}
+                ${new Date(v.publishedAt).toLocaleDateString("ko-KR")}
               </p>
               <a href="https://www.youtube.com/watch?v=${v.id}"
                  target="_blank" rel="noopener noreferrer">
@@ -47,16 +427,282 @@ async function loadYoutubeVideos() {
               </a>
             </div>
           </article>
-        `).join('')}
+        `,
+          )
+          .join("")}
       </div>
     `;
   } catch (error) {
-    container.textContent = '영상을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.';
+    container.textContent =
+      "영상을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.";
   }
 }
 
-document.querySelectorAll('[data-tab="youtubePage"]').forEach(button => {
-  button.addEventListener('click', () => {
+document.querySelectorAll('[data-tab="youtubePage"]').forEach((button) => {
+  button.addEventListener("click", () => {
     loadYoutubeVideos();
   });
 });
+
+let supabaseClient = null;
+let adminSession = null;
+
+function authMessage(error) {
+  const message = String(error?.message || "");
+  if (/invalid login credentials/i.test(message))
+    return "이메일 또는 비밀번호가 올바르지 않습니다.";
+  if (/email not confirmed/i.test(message))
+    return "이메일 인증이 완료되지 않은 계정입니다.";
+  if (/row-level security|permission denied|not allowed/i.test(message))
+    return "관리 권한이 없는 계정입니다.";
+  if (/failed to fetch|network/i.test(message))
+    return "서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.";
+  return "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.";
+}
+
+function setAdminStatus(message, type = "") {
+  const status = $("adminStatus");
+  if (!status) return;
+  status.textContent = message;
+  status.className = `status ${type}`.trim();
+}
+
+function setAdminButton() {
+  $("admin").textContent = adminSession ? "주보 관리" : "관리자 로그인";
+}
+
+async function loadBulletins() {
+  if (!supabaseClient) return;
+  const { data, error } = await supabaseClient
+    .from("bulletins")
+    .select(
+      "id,service_date,name,time,title,verse,preacher,leader,praise,prayer,created_at",
+    )
+    .order("service_date", { ascending: true });
+
+  if (error) {
+    console.error("Bulletin read failed:", error.message);
+    return;
+  }
+
+  Object.keys(bulletins).forEach((dateKey) => delete bulletins[dateKey]);
+  data.forEach((item) => {
+    bulletins[item.service_date] = item;
+  });
+  render();
+}
+
+function loginForm() {
+  modal(`
+    <p class="eyebrow">관리자 전용</p>
+    <h2>관리자 로그인</h2>
+    <p class="muted">Supabase에 등록된 관리자 이메일과 비밀번호를 입력하세요. 비밀번호는 이 앱에서 별도로 저장하지 않습니다.</p>
+    <form id="loginForm">
+      <label>이메일<input id="adminEmail" type="email" autocomplete="username" required></label>
+      <label>비밀번호<input id="adminPassword" type="password" autocomplete="current-password" required></label>
+      <button class="primary" id="loginButton" type="submit">로그인</button>
+      <p id="adminStatus" class="status" role="status" aria-live="polite"></p>
+    </form>
+  `);
+
+  $("loginForm").onsubmit = async (event) => {
+    event.preventDefault();
+    const button = $("loginButton");
+    button.disabled = true;
+    setAdminStatus("로그인 중입니다…");
+    const { data, error } = await supabaseClient.auth.signInWithPassword({
+      email: $("adminEmail").value.trim(),
+      password: $("adminPassword").value,
+    });
+    $("adminPassword").value = "";
+    button.disabled = false;
+    if (error) {
+      setAdminStatus(authMessage(error), "error");
+      return;
+    }
+    adminSession = data.session;
+    setAdminButton();
+    bulletinForm();
+  };
+}
+
+function bulletinForm() {
+  const serviceDate = key(selected);
+  const item = bulletins[serviceDate] || {};
+  const fields = [
+    ["name", "예배·집회 이름", item.name || ""],
+    [
+      "time",
+      "예배 시간",
+      item.time || (selected.getDay() === 0 ? "11:00" : "20:00"),
+    ],
+    ["title", "설교 제목", item.title || ""],
+    ["verse", "본문 구절", item.verse || ""],
+    ["preacher", "설교자", item.preacher || ""],
+    ["leader", "사회자", item.leader || ""],
+    ["praise", "준비찬양", item.praise || ""],
+    ["prayer", "대표기도자", item.prayer || ""],
+  ];
+
+  modal(`
+    <p class="eyebrow">관리자 전용</p>
+    <h2>주보 관리</h2>
+    <p class="muted">로그인 계정: ${esc(adminSession?.user?.email || "")}</p>
+    <form id="bulletinForm" data-bulletin-id="${item.id || ""}" data-original-date="${serviceDate}">
+      <label>예배 날짜<input id="service_date" type="date" value="${serviceDate}" required></label>
+      ${fields.map(([id, label, value]) => `<label>${label}<input id="bulletin_${id}" maxlength="300" value="${esc(value)}"></label>`).join("")}
+      <div class="actions">
+        <button class="primary" id="saveBulletin" type="submit">${item.id ? "수정 저장" : "주보 등록"}</button>
+        ${item.id ? '<button class="danger" id="deleteBulletin" type="button">주보 삭제</button>' : ""}
+        <button id="logoutAdmin" type="button">로그아웃</button>
+      </div>
+      <p id="adminStatus" class="status" role="status" aria-live="polite"></p>
+    </form>
+  `);
+
+  $("bulletinForm").onsubmit = saveBulletin;
+  if ($("deleteBulletin")) $("deleteBulletin").onclick = deleteBulletin;
+  $("logoutAdmin").onclick = logoutAdmin;
+}
+
+function bulletinPayload() {
+  const payload = { service_date: $("service_date").value };
+  [
+    "name",
+    "time",
+    "title",
+    "verse",
+    "preacher",
+    "leader",
+    "praise",
+    "prayer",
+  ].forEach((field) => {
+    const value = $(`bulletin_${field}`).value.trim();
+    payload[field] = value || null;
+  });
+  return payload;
+}
+
+async function saveBulletin(event) {
+  event.preventDefault();
+  const button = $("saveBulletin");
+  button.disabled = true;
+  setAdminStatus("저장 중입니다…");
+  const payload = bulletinPayload();
+  const existingId = $("bulletinForm").dataset.bulletinId;
+  const originalDate = $("bulletinForm").dataset.originalDate;
+  let query;
+
+  if (existingId) {
+    query = supabaseClient
+      .from("bulletins")
+      .update(payload)
+      .eq("id", existingId);
+  } else {
+    query = supabaseClient.from("bulletins").insert(payload);
+  }
+
+  const { data, error } = await query.select().single();
+  button.disabled = false;
+  if (error) {
+    setAdminStatus(authMessage(error), "error");
+    return;
+  }
+
+  if (originalDate !== data.service_date) delete bulletins[originalDate];
+  bulletins[data.service_date] = data;
+  selected = date(
+    ...data.service_date
+      .split("-")
+      .map((part, index) => (index === 1 ? Number(part) - 1 : Number(part))),
+  );
+  view = date(selected.getFullYear(), selected.getMonth(), 1);
+  render();
+  bulletinForm();
+  setAdminStatus("주보를 저장했습니다.", "success");
+}
+
+async function deleteBulletin() {
+  const serviceDate = $("bulletinForm").dataset.originalDate;
+  const existingId = $("bulletinForm").dataset.bulletinId;
+  if (!existingId) return;
+  if (!window.confirm(`${serviceDate} 주보를 삭제하시겠습니까?`)) return;
+
+  $("deleteBulletin").disabled = true;
+  setAdminStatus("삭제 중입니다…");
+  const { error } = await supabaseClient
+    .from("bulletins")
+    .delete()
+    .eq("id", existingId);
+  if (error) {
+    $("deleteBulletin").disabled = false;
+    setAdminStatus(authMessage(error), "error");
+    return;
+  }
+
+  delete bulletins[serviceDate];
+  render();
+  bulletinForm();
+  setAdminStatus("주보를 삭제했습니다.", "success");
+}
+
+async function logoutAdmin() {
+  setAdminStatus("로그아웃 중입니다…");
+  const { error } = await supabaseClient.auth.signOut();
+  if (error) {
+    setAdminStatus(authMessage(error), "error");
+    return;
+  }
+  adminSession = null;
+  setAdminButton();
+  $("modal").close();
+}
+
+function openAdmin() {
+  if (!supabaseClient) {
+    modal(
+      '<h2>주보 관리</h2><p class="status error">관리자 서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.</p>',
+    );
+    return;
+  }
+  if (adminSession) bulletinForm();
+  else loginForm();
+}
+
+async function initializeSupabase() {
+  try {
+    const response = await fetch("/api/config", {
+      headers: { Accept: "application/json" },
+    });
+    if (!response.ok) throw new Error("Configuration unavailable");
+    const config = await response.json();
+    if (!config.url || !config.publishableKey || !window.supabase?.createClient)
+      throw new Error("Invalid configuration");
+
+    supabaseClient = window.supabase.createClient(
+      config.url,
+      config.publishableKey,
+      {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: false,
+        },
+      },
+    );
+    const { data } = await supabaseClient.auth.getSession();
+    adminSession = data.session;
+    setAdminButton();
+    supabaseClient.auth.onAuthStateChange((_event, session) => {
+      adminSession = session;
+      setAdminButton();
+    });
+    await loadBulletins();
+  } catch (error) {
+    console.error("Supabase initialization failed:", error.message);
+    $("admin").title = "관리자 서버 연결 실패";
+  }
+}
+
+$("admin").onclick = openAdmin;
+initializeSupabase();
