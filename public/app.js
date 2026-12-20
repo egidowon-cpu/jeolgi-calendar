@@ -415,93 +415,168 @@ function readAlertPreferences() {
 function alertLeadOptions(selected) {
   return alertLeadMinutes.map(minutes => `<option value="${minutes}" ${minutes === selected ? "selected" : ""}>${minutes >= 60 ? (minutes / 60) + "시간 전" : minutes + "분 전"}</option>`).join("");
 }
-// Test the device's system notification permission without subscribing to remote push.
+// Remote Web Push uses a device-specific credential; no account login is required.
+const pushApiUrl = "https://zxcxbdqusuwjetkgopet.supabase.co/functions/v1/jeolgi-push";
+const pushIdentityKey = "jeolgi-push-device-v1";
 function deviceNotificationSupported() {
   return window.isSecureContext && "Notification" in window &&
     typeof window.Notification.requestPermission === "function" &&
-    "serviceWorker" in navigator && "ServiceWorkerRegistration" in window &&
-    typeof window.ServiceWorkerRegistration.prototype.showNotification === "function";
+    "serviceWorker" in navigator && "PushManager" in window;
 }
 function activeNotificationWorker() {
   return new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => reject(new Error("service-worker-timeout")), 10000);
+    const timeout = setTimeout(() => reject(new Error("WORKER")), 10000);
     navigator.serviceWorker.ready.then(
       registration => { clearTimeout(timeout); resolve(registration); },
       error => { clearTimeout(timeout); reject(error); }
     );
   });
 }
+function pushIdentity(create=false) {
+  let value;
+  try { value=JSON.parse(localStorage.getItem(pushIdentityKey)||"null"); } catch {}
+  if(value&&/^[0-9a-f-]{36}$/.test(value.id)&&/^[a-f0-9]{64}$/.test(value.token)) return value;
+  if(!create)return null;
+  value={id:crypto.randomUUID(),token:Array.from(crypto.getRandomValues(new Uint8Array(32))).map(b=>b.toString(16).padStart(2,"0")).join("")};
+  localStorage.setItem(pushIdentityKey,JSON.stringify(value));
+  return value;
+}
+async function pushRequest(action,identity=null,data={}) {
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),20000);
+  try {
+    const response=await fetch(pushApiUrl,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,...(identity||{}),...data}),signal:controller.signal,cache:"no-store"});
+    const result=await response.json().catch(()=>null);
+    if(!response.ok||!result?.ok)throw new Error(result?.code||"SERVER");
+    return result;
+  }finally{clearTimeout(timer)}
+}
+function pushPublicKey(value){
+  const base=value.replace(/-/g,"+").replace(/_/g,"/").padEnd(Math.ceil(value.length/4)*4,"=");
+  return Uint8Array.from(atob(base),c=>c.charCodeAt(0));
+}
+function hasEnabledAlerts(prefs){return ["season","daily","sunday","meeting","bulletin"].some(k=>prefs[k]?.enabled===true)}
+async function verifyPushWorker(registration) {
+  const ready=()=>new Promise(resolve=>{
+    if(!registration.active){resolve(false);return}
+    const channel=new MessageChannel();
+    const timer=setTimeout(()=>{channel.port1.close();resolve(false)},500);
+    channel.port1.onmessage=event=>{clearTimeout(timer);channel.port1.close();resolve(event.data==="JEOLGI_PUSH_READY")};
+    registration.active.postMessage("JEOLGI_PUSH_READY",[channel.port2]);
+  });
+  if(await ready())return;
+  await registration.update().catch(()=>{});
+  for(let i=0;i<8;i++){if(await ready())return;await new Promise(r=>setTimeout(r,350))}
+  throw new Error("WORKER");
+}
+function pushErrorMessage(error) {
+  const messages={RATE:"테스트 알림은 1분에 한 번 보낼 수 있습니다.",LIMIT:"기기 등록이 일시적으로 많습니다. 잠시 후 다시 시도해 주세요.",CONFLICT:"기기 구독 정보가 이전 등록과 다릅니다. 서버 연결 해제 후 다시 연결해 주세요.",EXPIRED:"기기 알림 구독이 만료되었습니다. 서버 연결 해제 후 다시 테스트해 주세요.",PUSH_FAILED:"푸시 서버가 알림을 수락하지 않았습니다. 잠시 후 다시 시도해 주세요.",WORKER:"앱 업데이트가 필요합니다. 앱을 닫았다가 다시 열어 주세요.",NOT_REGISTERED:"기기를 먼저 서버에 연결해 주세요.",IDENTITY:"기기 연결 정보가 올바르지 않습니다. 서버 연결을 해제한 뒤 다시 연결해 주세요."};
+  return messages[error?.message]||"서버에 연결하지 못했습니다. 인터넷과 기기 알림 설정을 확인해 주세요.";
+}
 function setupDeviceNotificationPanel() {
-  const permissionButton = $("enableDeviceNotification");
-  const testButton = $("sendDeviceNotificationTest");
-  const badge = $("deviceNotificationBadge");
-  const help = $("deviceNotificationHelp");
-  const status = $("deviceNotificationStatus");
-  let busy = false;
-  if (!permissionButton || !testButton || !badge || !help || !status) return;
-  function refresh() {
-    const supported = deviceNotificationSupported();
-    const permission = supported ? window.Notification.permission : "unsupported";
-    permissionButton.disabled = busy || permission !== "default";
-    testButton.disabled = busy || permission !== "granted";
-    permissionButton.textContent = permission === "granted" ? "알림 허용됨" : "알림 허용";
-    badge.dataset.state = permission;
-    const messages = {
-      granted: ["허용됨", "테스트 알림을 눌러 이 기기에 알림이 표시되는지 확인하세요."],
-      denied: ["차단됨", "기기의 설정 > 알림에서 절기달력의 알림을 허용한 뒤 다시 열어 주세요."],
-      default: ["허용 전", "알림 허용을 누른 후 기기에 표시되는 권한 요청을 승인하세요."],
-      unsupported: ["지원 안 됨", "아이폰·아이패드는 지원되는 버전에서 홈 화면에 설치한 앱으로 열어 주세요."]
-    };
-    const [label, message] = messages[permission] || messages.unsupported;
-    badge.textContent = label;
-    help.textContent = message;
+  const permissionButton=$("enableDeviceNotification"),testButton=$("sendDeviceNotificationTest"),disconnectButton=$("disconnectDeviceNotification"),badge=$("deviceNotificationBadge"),help=$("deviceNotificationHelp"),status=$("deviceNotificationStatus");
+  let busy=false,registered=false,active=false,prepared=null,preparePending=null;
+  const supported=deviceNotificationSupported();
+  function report(message,state=""){status.textContent=message;status.className="status "+state}
+  function refresh(){
+    const permission=supported?window.Notification.permission:"unsupported";
+    permissionButton.disabled=busy||permission!=="default";
+    testButton.disabled=busy||permission!=="granted";
+    disconnectButton.disabled=busy||!pushIdentity();
+    disconnectButton.hidden=!pushIdentity();
+    permissionButton.textContent=permission==="granted"?"알림 허용됨":"알림 허용";
+    badge.dataset.state=permission;
+    badge.textContent=permission==="granted"?(active?"자동 알림 켜짐":registered?"서버 연결됨":"허용됨"):permission==="denied"?"차단됨":permission==="unsupported"?"지원 안 됨":"허용 전";
+    help.textContent=permission==="granted"?(registered?"서버 테스트를 눌러 실제 푸시를 확인하세요. 자동 알림은 아래 설정을 저장하면 적용됩니다.":"서버 테스트 알림을 눌러 이 기기를 연결하세요. 아래 알림 설정을 저장해도 연결할 수 있습니다."):permission==="denied"?"기기 설정 > 알림에서 절기달력의 알림을 허용한 뒤 다시 열어 주세요.":permission==="unsupported"?"아이폰·아이패드는 홈 화면에 추가한 앱으로 실행해 주세요.":"알림 허용을 누르고 기기의 권한 요청을 승인하세요.";
   }
-  const report = (message, state) => {
-    status.textContent = message;
-    status.className = "status " + state;
-  };
-  permissionButton.addEventListener("click", async () => {
-    if (busy || !deviceNotificationSupported()) return;
-    busy = true;
-    report("", "");
-    try {
-      // Must call directly from the user's tap, before any await.
-      const pending = window.Notification.requestPermission();
-      refresh();
-      const permission = await pending;
-      if (permission === "granted") report("알림이 허용되었습니다. 테스트 알림을 눌러 확인해 주세요.", "success");
-      else if (permission === "denied") report("알림 권한이 차단되었습니다. 기기의 알림 설정을 확인해 주세요.", "error");
-      else report("알림 권한이 아직 허용되지 않았습니다.", "");
-    } catch {
-      report("알림 권한을 요청하지 못했습니다. 홈 화면에서 실행했는지 확인해 주세요.", "error");
-    } finally {
-      busy = false;
-      refresh();
+  function prepare(){
+    if(prepared)return Promise.resolve(prepared);
+    if(!preparePending) preparePending=Promise.all([activeNotificationWorker(),pushRequest("key")]).then(async ([registration,k])=>{
+      if(!registration.pushManager||!k.publicKey)throw new Error("WORKER");
+      await verifyPushWorker(registration);
+      prepared={registration,publicKey:pushPublicKey(k.publicKey)};
+      return prepared;
+    }).finally(()=>{preparePending=null});
+    return preparePending;
+  }
+  async function registerDevice(){
+    if(!supported||window.Notification.permission!=="granted")throw new Error("PERMISSION");
+    const identity=pushIdentity(true);
+    const {registration,publicKey}=prepared||await prepare();
+    let subscription=await registration.pushManager.getSubscription();
+    if(subscription?.options?.applicationServerKey){
+      const existing=new Uint8Array(subscription.options.applicationServerKey);
+      if(existing.length!==publicKey.length||!existing.every((v,i)=>v===publicKey[i])){
+        await subscription.unsubscribe();subscription=null;
+      }
     }
-  });
-  testButton.addEventListener("click", async () => {
-    if (busy || !deviceNotificationSupported()) return;
-    if (window.Notification.permission !== "granted") { refresh(); return; }
-    busy = true;
-    refresh();
-    report("테스트 알림을 표시하는 중입니다…", "");
+    if(!subscription)subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:publicKey});
+    await pushRequest("register",identity,{subscription:subscription.toJSON()});
+    registered=true;
+    return identity;
+  }
+  permissionButton.addEventListener("click",async()=>{
+    if(busy||!supported)return;
+    busy=true;report("");
     try {
-      const registration = await activeNotificationWorker();
-      await registration.showNotification("은혜로운 기도원 · 테스트 알림", {
-        body: "절기달력 알림이 정상적으로 표시되는지 확인해 주세요. 자동 발송은 아직 준비 중입니다.",
-        icon: "/icon.png",
-        tag: "jeolgi-device-test",
-        renotify: true
-      });
-      report("기기에 테스트 알림을 요청했습니다. 알림 센터를 확인해 주세요.", "success");
-    } catch {
-      report("테스트 알림을 표시하지 못했습니다. 앱을 다시 열고 기기의 알림 권한을 확인해 주세요.", "error");
-    } finally {
-      busy = false;
+      const pending=window.Notification.requestPermission();
       refresh();
-    }
+      const p=await pending;
+      if(p==="granted"){report("알림이 허용되었습니다. 서버 테스트 알림을 눌러 주세요.","success");prepare().catch(()=>{})}
+      else report(p==="denied"?"기기 알림 권한이 차단되었습니다.":"알림 권한이 허용되지 않았습니다.","error");
+    }catch{report("권한을 요청하지 못했습니다. 홈 화면에서 실행했는지 확인해 주세요.","error")}
+    finally{busy=false;refresh()}
   });
+  testButton.addEventListener("click",async()=>{
+    if(busy||!supported||window.Notification.permission!=="granted")return;
+    busy=true;refresh();report("서버에 기기를 연결하고 테스트 알림을 보내는 중입니다…");
+    try{const identity=await registerDevice();await pushRequest("test",identity);report("서버가 알림 발송을 수락했습니다. 이 기기의 알림 센터를 확인해 주세요.","success")}
+    catch(error){report(pushErrorMessage(error),"error")}
+    finally{busy=false;refresh()}
+  });
+  disconnectButton.addEventListener("click",async()=>{
+    if(busy)return;
+    busy=true;refresh();report("서버 알림을 해제하는 중입니다…");
+    try{
+      const identity=pushIdentity();
+      if(identity)await pushRequest("disconnect",identity);
+      registered=false;active=false;
+      if(supported){
+        const registration=await activeNotificationWorker();
+        const subscription=await registration.pushManager.getSubscription();
+        if(subscription)await subscription.unsubscribe();
+      }
+      localStorage.removeItem(pushIdentityKey);
+      localStorage.setItem(alertStorageKey,JSON.stringify(normalizeAlertPreferences(null)));
+      ["season","daily","sunday","meeting","bulletin"].forEach(k=>{const input=$("alert-"+k);if(input){input.checked=false;input.dispatchEvent(new Event("change"))}});
+      report("이 기기의 서버 알림 연결을 해제했습니다.","success");
+    }catch(error){report(pushErrorMessage(error),"error")}
+    finally{busy=false;refresh()}
+  });
+  async function save(next) {
+    if(busy)throw new Error("BUSY");
+    busy=true;refresh();
+    try{
+      if(!hasEnabledAlerts(next)){
+        const identity=pushIdentity();
+        if(identity)await pushRequest("save",identity,{preferences:next,settings});
+        active=false;
+        return "알림 설정을 저장했습니다. 자동 알림은 모두 꺼져 있습니다.";
+      }
+      if(!supported||window.Notification.permission!=="granted")throw new Error("PERMISSION");
+      const identity=await registerDevice();
+      const result=await pushRequest("save",identity,{preferences:next,settings});
+      active=result.active===true;
+      return "서버에 알림 설정을 저장했습니다. 앱을 닫아도 선택한 알림을 받을 수 있습니다.";
+    }finally{busy=false;refresh()}
+  }
   refresh();
+  if(supported){
+    prepare().catch(()=>{});
+    const identity=pushIdentity();
+    if(identity)pushRequest("status",identity).then(result=>{registered=result.registered;active=result.active;refresh()}).catch(()=>{});
+  }
+  return {save};
 }
 
 function openAlerts() {
@@ -515,7 +590,7 @@ function openAlerts() {
   modal(`
     <div class="alert-settings">
       <h2>절기 알림 설정</h2>
-      <div class="alert-notice" role="note"><strong>자동 알림 발송 준비 중</strong><span>지금은 기기의 알림 권한과 테스트 알림을 확인할 수 있어요. 절기·예배 등 자동 발송은 아직 연결되지 않았습니다.</span></div>
+      <div class="alert-notice" role="note"><strong>서버 자동 알림</strong><span>알림을 허용한 뒤 서버 테스트를 해 보세요. 원하는 항목을 켜고 설정을 저장하면 앱을 닫아도 자동 발송됩니다.</span></div>
       <section class="device-notification" aria-labelledby="deviceNotificationHeading">
         <div class="device-notification-header">
           <h3 id="deviceNotificationHeading">기기 알림</h3>
@@ -524,9 +599,9 @@ function openAlerts() {
         <p id="deviceNotificationHelp" class="muted">이 기기의 알림 권한을 확인합니다.</p>
         <div class="device-notification-actions">
           <button type="button" id="enableDeviceNotification" class="primary">알림 허용</button>
-          <button type="button" id="sendDeviceNotificationTest">테스트 알림</button>
+          <button type="button" id="sendDeviceNotificationTest">서버 테스트 알림</button>
         </div>
-        <p id="deviceNotificationStatus" class="status" role="status" aria-live="polite"></p>
+        <p id="deviceNotificationStatus" class="status" role="status" aria-live="polite"></p><button type="button" id="disconnectDeviceNotification" class="danger" hidden>서버 연결 해제</button>
       </section>
       <form id="alertPreferencesForm">
         <fieldset class="alert-group">
@@ -554,7 +629,7 @@ function openAlerts() {
             <label class="alert-switch-label" for="alert-bulletin"><span><strong>주보 등록</strong><small>새로운 주보가 등록될 때</small></span><input type="checkbox" role="switch" id="alert-bulletin" ${prefs.bulletin.enabled ? "checked" : ""}></label>
           </div>
         </fieldset>
-        <p class="muted alert-timezone">모든 시간은 한국 표준시(KST) 기준입니다.</p>
+        <p class="muted alert-timezone">모든 시간은 한국 표준시(KST) 기준입니다. 교회력 날짜를 변경한 경우 알림 설정도 다시 저장해 주세요.</p>
         <div class="alert-save-actions">
           <button class="primary" type="submit" id="saveAlertPreferences">설정 저장</button>
           <button type="button" id="closeAlertPreferences">닫기</button>
@@ -563,7 +638,7 @@ function openAlerts() {
       </form>
     </div>
   `);
-  setupDeviceNotificationPanel();
+  const devicePanel = setupDeviceNotificationPanel();
   const form = $("alertPreferencesForm");
   const sync = (name) => {
     const enabled = $("alert-" + name).checked;
@@ -581,7 +656,7 @@ function openAlerts() {
     status.textContent = "";
     status.className = "status";
   });
-  form.onsubmit = (event) => {
+  form.onsubmit = async (event) => {
     event.preventDefault();
     const status = $("alertSaveStatus");
     const next = normalizeAlertPreferences({
@@ -591,14 +666,23 @@ function openAlerts() {
       meeting: { enabled: $("alert-meeting").checked, leadMinutes: Number($("alert-meeting-lead").value) },
       bulletin: { enabled: $("alert-bulletin").checked }
     });
+    const saveButton = $("saveAlertPreferences");
+    saveButton.disabled = true;
+    status.className = "status";
+    status.textContent = "알림 설정을 저장하는 중입니다…";
     try {
       localStorage.setItem(alertStorageKey, JSON.stringify(next));
-      status.className = "status success";
-      status.textContent = "설정을 저장했습니다. 자동 알림은 발송 기능 연결 후 이용할 수 있습니다.";
+      try {
+        status.textContent = await devicePanel.save(next);
+        status.className = "status success";
+      } catch(error) {
+        status.className = "status error";
+        status.textContent = "기기 설정만 저장됐습니다. 기존 서버 설정은 변경되지 않았을 수 있습니다. " + (error?.message==="PERMISSION"?"알림을 허용한 후 다시 저장해 주세요.":pushErrorMessage(error));
+      }
     } catch {
       status.className = "status error";
       status.textContent = "설정을 저장하지 못했습니다. 브라우저의 저장 공간을 확인해 주세요.";
-    }
+    } finally { saveButton.disabled = false; }
   };
   $("closeAlertPreferences").onclick = () => {
     if ($("modal").open) $("modal").close();
