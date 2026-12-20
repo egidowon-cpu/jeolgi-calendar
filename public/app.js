@@ -398,6 +398,95 @@ function readAlertPreferences() {
 function alertLeadOptions(selected) {
   return alertLeadMinutes.map(minutes => `<option value="${minutes}" ${minutes === selected ? "selected" : ""}>${minutes >= 60 ? (minutes / 60) + "시간 전" : minutes + "분 전"}</option>`).join("");
 }
+// Test the device's system notification permission without subscribing to remote push.
+function deviceNotificationSupported() {
+  return window.isSecureContext && "Notification" in window &&
+    typeof window.Notification.requestPermission === "function" &&
+    "serviceWorker" in navigator && "ServiceWorkerRegistration" in window &&
+    typeof window.ServiceWorkerRegistration.prototype.showNotification === "function";
+}
+function activeNotificationWorker() {
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error("service-worker-timeout")), 10000);
+    navigator.serviceWorker.ready.then(
+      registration => { clearTimeout(timeout); resolve(registration); },
+      error => { clearTimeout(timeout); reject(error); }
+    );
+  });
+}
+function setupDeviceNotificationPanel() {
+  const permissionButton = $("enableDeviceNotification");
+  const testButton = $("sendDeviceNotificationTest");
+  const badge = $("deviceNotificationBadge");
+  const help = $("deviceNotificationHelp");
+  const status = $("deviceNotificationStatus");
+  let busy = false;
+  if (!permissionButton || !testButton || !badge || !help || !status) return;
+  function refresh() {
+    const supported = deviceNotificationSupported();
+    const permission = supported ? window.Notification.permission : "unsupported";
+    permissionButton.disabled = busy || permission !== "default";
+    testButton.disabled = busy || permission !== "granted";
+    permissionButton.textContent = permission === "granted" ? "알림 허용됨" : "알림 허용";
+    badge.dataset.state = permission;
+    const messages = {
+      granted: ["허용됨", "테스트 알림을 눌러 이 기기에 알림이 표시되는지 확인하세요."],
+      denied: ["차단됨", "기기의 설정 > 알림에서 절기달력의 알림을 허용한 뒤 다시 열어 주세요."],
+      default: ["허용 전", "알림 허용을 누른 후 기기에 표시되는 권한 요청을 승인하세요."],
+      unsupported: ["지원 안 됨", "아이폰·아이패드는 지원되는 버전에서 홈 화면에 설치한 앱으로 열어 주세요."]
+    };
+    const [label, message] = messages[permission] || messages.unsupported;
+    badge.textContent = label;
+    help.textContent = message;
+  }
+  const report = (message, state) => {
+    status.textContent = message;
+    status.className = "status " + state;
+  };
+  permissionButton.addEventListener("click", async () => {
+    if (busy || !deviceNotificationSupported()) return;
+    busy = true;
+    report("", "");
+    try {
+      // Must call directly from the user's tap, before any await.
+      const pending = window.Notification.requestPermission();
+      refresh();
+      const permission = await pending;
+      if (permission === "granted") report("알림이 허용되었습니다. 테스트 알림을 눌러 확인해 주세요.", "success");
+      else if (permission === "denied") report("알림 권한이 차단되었습니다. 기기의 알림 설정을 확인해 주세요.", "error");
+      else report("알림 권한이 아직 허용되지 않았습니다.", "");
+    } catch {
+      report("알림 권한을 요청하지 못했습니다. 홈 화면에서 실행했는지 확인해 주세요.", "error");
+    } finally {
+      busy = false;
+      refresh();
+    }
+  });
+  testButton.addEventListener("click", async () => {
+    if (busy || !deviceNotificationSupported()) return;
+    if (window.Notification.permission !== "granted") { refresh(); return; }
+    busy = true;
+    refresh();
+    report("테스트 알림을 표시하는 중입니다…", "");
+    try {
+      const registration = await activeNotificationWorker();
+      await registration.showNotification("은혜로운 기도원 · 테스트 알림", {
+        body: "절기달력 알림이 정상적으로 표시되는지 확인해 주세요. 자동 발송은 아직 준비 중입니다.",
+        icon: "/icon.png",
+        tag: "jeolgi-device-test",
+        renotify: true
+      });
+      report("기기에 테스트 알림을 요청했습니다. 알림 센터를 확인해 주세요.", "success");
+    } catch {
+      report("테스트 알림을 표시하지 못했습니다. 앱을 다시 열고 기기의 알림 권한을 확인해 주세요.", "error");
+    } finally {
+      busy = false;
+      refresh();
+    }
+  });
+  refresh();
+}
+
 function openAlerts() {
   const prefs = readAlertPreferences();
   const check = (name, title, description) => `
@@ -409,7 +498,19 @@ function openAlerts() {
   modal(`
     <div class="alert-settings">
       <h2>절기 알림 설정</h2>
-      <div class="alert-notice" role="note"><strong>알림 발송 준비 중</strong><span>현재는 원하는 알림 설정만 이 기기에 저장합니다. 실제 알림은 아직 발송되지 않아요.</span></div>
+      <div class="alert-notice" role="note"><strong>자동 알림 발송 준비 중</strong><span>지금은 기기의 알림 권한과 테스트 알림을 확인할 수 있어요. 절기·예배 등 자동 발송은 아직 연결되지 않았습니다.</span></div>
+      <section class="device-notification" aria-labelledby="deviceNotificationHeading">
+        <div class="device-notification-header">
+          <h3 id="deviceNotificationHeading">기기 알림</h3>
+          <span id="deviceNotificationBadge" class="device-badge" role="status">확인 중</span>
+        </div>
+        <p id="deviceNotificationHelp" class="muted">이 기기의 알림 권한을 확인합니다.</p>
+        <div class="device-notification-actions">
+          <button type="button" id="enableDeviceNotification" class="primary">알림 허용</button>
+          <button type="button" id="sendDeviceNotificationTest">테스트 알림</button>
+        </div>
+        <p id="deviceNotificationStatus" class="status" role="status" aria-live="polite"></p>
+      </section>
       <form id="alertPreferencesForm">
         <fieldset class="alert-group">
           <legend>절기 및 말씀</legend>
@@ -445,6 +546,7 @@ function openAlerts() {
       </form>
     </div>
   `);
+  setupDeviceNotificationPanel();
   const form = $("alertPreferencesForm");
   const sync = (name) => {
     const enabled = $("alert-" + name).checked;
@@ -475,7 +577,7 @@ function openAlerts() {
     try {
       localStorage.setItem(alertStorageKey, JSON.stringify(next));
       status.className = "status success";
-      status.textContent = "설정을 저장했습니다. 실제 알림은 발송 기능 연결 후 이용할 수 있습니다.";
+      status.textContent = "설정을 저장했습니다. 자동 알림은 발송 기능 연결 후 이용할 수 있습니다.";
     } catch {
       status.className = "status error";
       status.textContent = "설정을 저장하지 못했습니다. 브라우저의 저장 공간을 확인해 주세요.";
