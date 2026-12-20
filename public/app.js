@@ -766,3 +766,19 @@ $("copyAddress")?.addEventListener("click", async () => {
     status.textContent = "주소를 선택했습니다. 길게 눌러 복사하세요.";
   }
 });
+
+// Independent sub-navigation within the prayer center introduction.
+const introTabs = Array.from(document.querySelectorAll("[data-intro-tab]"));
+function selectIntroTab(id) {
+  if (!introTabs.some(button => button.dataset.introTab === id)) return;
+  introTabs.forEach(button => {
+    const selected = button.dataset.introTab === id;
+    button.setAttribute("aria-pressed", String(selected));
+    const panel = $(button.dataset.introTab);
+    if (panel) panel.hidden = !selected;
+  });
+}
+introTabs.forEach(button => button.addEventListener("click", () => {
+  selectIntroTab(button.dataset.introTab);
+}));
+if (introTabs.length) selectIntroTab("introWorship");
