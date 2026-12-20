@@ -296,6 +296,7 @@ function selectMainTab(id) {
     const page = $(button.dataset.tab);
     if (page) page.classList.toggle("hidden", !active);
   });
+  if (id === "noticesPage") loadNotices();
 }
 mainTabs.forEach(button => button.addEventListener("click", () => {
   selectMainTab(button.dataset.tab);
@@ -768,6 +769,151 @@ document.querySelectorAll('[data-tab="youtubePage"]').forEach((button) => {
 let supabaseClient = null;
 let adminSession = null;
 
+// Public notices and administrator-only notice management.
+let noticeRequest = 0;
+const noticeFields = "id,title,content,pinned,created_at";
+function noticeDate(value) {
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("ko-KR", {
+    timeZone: "Asia/Seoul", year: "numeric", month: "long", day: "numeric"
+  });
+}
+
+function noticeQuery() {
+  return supabaseClient.from("notices").select(noticeFields)
+    .order("pinned", { ascending: false })
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false });
+}
+function renderNotices(items) {
+  $("noticesList").innerHTML = items.length
+    ? items.map(item => `<details class="notice-card"><summary><div>
+        ${item.pinned ? '<span class="notice-pinned">중요 공지</span>' : ""}
+        <span class="notice-title">${esc(item.title)}</span>
+        <time class="notice-date" datetime="${esc(item.created_at)}">${esc(noticeDate(item.created_at))}</time>
+      </div></summary><p class="notice-body">${esc(item.content)}</p></details>`).join("")
+    : '<p class="notice-empty">등록된 공지사항이 없습니다.</p>';
+}
+async function loadNotices() {
+  const req = ++noticeRequest;
+  const list = $("noticesList");
+  list.setAttribute("aria-busy", "true");
+  list.innerHTML = '<p class="notice-empty">공지사항을 불러오는 중입니다…</p>';
+  try {
+    if (!supabaseClient) throw new Error("Not connected");
+    const { data, error } = await noticeQuery();
+    if (error) throw error;
+    if (req === noticeRequest) renderNotices(data || []);
+  } catch (error) {
+    if (req === noticeRequest) list.innerHTML = '<p class="notice-empty">공지사항을 불러오지 못했습니다. 새로고침을 눌러 다시 시도해 주세요.</p>';
+  } finally {
+    if (req === noticeRequest) list.removeAttribute("aria-busy");
+  }
+}
+function noticeStatus(message, type = "") {
+  const status = $("noticeAdminStatus");
+  if (!status) return;
+  status.textContent = message;
+  status.className = `status ${type}`.trim();
+}
+async function openNoticeAdmin(message = "") {
+  if (!supabaseClient || !adminSession) { openAdmin(); return; }
+  modal(`<h2>공지사항 관리</h2>
+    <div class="actions"><button id="noticeBack" type="button">주보 관리</button></div>
+    <div id="noticeAdminList" aria-live="polite"><p class="muted">관리 권한을 확인하는 중입니다…</p></div>
+    <p class="status" id="noticeAdminStatus" role="status"></p>`);
+  $("noticeBack").onclick = bulletinForm;
+  $("modal").scrollTop = 0;
+  const panel = $("noticeAdminList");
+  const isCurrent = () => $("modal").open && $("noticeAdminList") === panel;
+  try {
+    const { data: allowed, error: permissionError } = await supabaseClient.rpc("can_manage_notices");
+    if (permissionError || allowed !== true) {
+      if (isCurrent()) panel.innerHTML = '<p class="status error">공지사항을 관리할 권한이 없습니다.</p>';
+      return;
+    }
+    const { data, error } = await noticeQuery();
+    if (error) throw error;
+    if (!isCurrent()) return;
+    panel.innerHTML = `<p><button class="primary" id="newNotice" type="button">＋ 새 공지사항</button></p>` +
+      ((data || []).length ? data.map((item, index) => `<div class="notice-admin-item"><div>
+        ${item.pinned ? '<span class="notice-pinned">중요 공지</span>' : ""}
+        <span class="notice-title">${esc(item.title)}</span>
+        <span class="notice-date">${esc(noticeDate(item.created_at))}</span>
+      </div><button type="button" data-edit-notice="${index}">수정</button></div>`).join("")
+      : '<p class="notice-empty">등록된 공지사항이 없습니다.</p>');
+    $("newNotice").onclick = () => noticeEditor();
+    panel.querySelectorAll("[data-edit-notice]").forEach(button => {
+      button.onclick = () => noticeEditor(data[Number(button.dataset.editNotice)]);
+    });
+    if (message) noticeStatus(message, "success");
+  } catch (error) {
+    if (isCurrent()) panel.innerHTML = '<p class="status error">공지사항을 불러오지 못했습니다. 창을 닫고 다시 시도해 주세요.</p>';
+  }
+}
+function noticeEditor(item = {}) {
+  if (!adminSession) { openAdmin(); return; }
+  modal(`<h2>${item.id ? "공지사항 수정" : "새 공지사항"}</h2>
+    <p class="muted">저장하면 성도들이 바로 확인할 수 있습니다.</p>
+    <form id="noticeEditor" class="notice-editor">
+      <label>제목<input id="noticeTitle" maxlength="120" required value="${esc(item.title)}"></label>
+      <label>내용<textarea id="noticeContent" maxlength="10000" required rows="7"></textarea></label>
+      <label class="notice-pin-check"><input type="checkbox" id="noticePinned" ${item.pinned ? "checked" : ""}>중요 공지로 상단 고정</label>
+      <div class="actions">
+        <button id="saveNotice" class="primary" type="submit">${item.id ? "수정 저장" : "공지 등록"}</button>
+        ${item.id ? '<button type="button" id="deleteNotice" class="danger">삭제</button>' : ""}
+        <button type="button" id="cancelNotice">목록으로</button>
+      </div>
+      <p id="noticeAdminStatus" class="status" role="status" aria-live="polite"></p>
+    </form>`);
+  $("noticeContent").value = item.content || "";
+  $("modal").scrollTop = 0;
+  const form = $("noticeEditor");
+  const isCurrent = () => $("modal").open && $("noticeEditor") === form;
+  const buttons = Array.from(form.querySelectorAll("button"));
+  const lock = value => buttons.forEach(button => { button.disabled = value; });
+  $("cancelNotice").onclick = () => openNoticeAdmin();
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const payload = {
+      title: $("noticeTitle").value.trim(),
+      content: $("noticeContent").value.trim(),
+      pinned: $("noticePinned").checked,
+    };
+    if (!payload.title || !payload.content) {
+      noticeStatus("제목과 내용을 입력해 주세요.", "error");
+      return;
+    }
+    lock(true);
+    noticeStatus("저장 중입니다…");
+    try {
+      const table = supabaseClient.from("notices");
+      const query = item.id ? table.update(payload).eq("id", item.id) : table.insert(payload);
+      const { error } = await query.select("id").single();
+      if (error) throw error;
+      await loadNotices();
+      if (isCurrent()) await openNoticeAdmin("공지사항을 저장했습니다.");
+    } catch (error) {
+      if (isCurrent()) { lock(false); noticeStatus(authMessage(error), "error"); }
+    }
+  };
+  if ($("deleteNotice")) $("deleteNotice").onclick = async () => {
+    if (!window.confirm("이 공지사항을 삭제하시겠습니까?")) return;
+    lock(true);
+    noticeStatus("삭제 중입니다…");
+    try {
+      const { error } = await supabaseClient.from("notices").delete().eq("id", item.id).select("id").single();
+      if (error) throw error;
+      await loadNotices();
+      if (isCurrent()) await openNoticeAdmin("공지사항을 삭제했습니다.");
+    } catch (error) {
+      if (isCurrent()) { lock(false); noticeStatus(authMessage(error), "error"); }
+    }
+  };
+}
+$("refreshNotices").onclick = loadNotices;
+
+
 function authMessage(error) {
   const message = String(error?.message || "");
   if (/invalid login credentials/i.test(message))
@@ -789,7 +935,7 @@ function setAdminStatus(message, type = "") {
 }
 
 function setAdminButton() {
-  $("admin").textContent = adminSession ? "주보 관리" : "관리자 로그인";
+  $("admin").textContent = adminSession ? "관리자" : "관리자 로그인";
 }
 
 async function loadBulletins() {
@@ -869,6 +1015,7 @@ function bulletinForm() {
     <p class="eyebrow">관리자 전용</p>
     <h2>주보 관리</h2>
     <p class="muted">로그인 계정: ${esc(adminSession?.user?.email || "")}</p>
+    <button id="openNoticeAdmin" class="notice-admin-link" type="button">공지사항 관리 →</button>
     <form id="bulletinForm" data-bulletin-id="${item.id || ""}" data-original-date="${serviceDate}">
       <label>예배 날짜<input id="service_date" type="date" value="${serviceDate}" required></label>
       ${fields.map(([id, label, value]) => `<label>${label}<input id="bulletin_${id}" maxlength="300" value="${esc(value)}"></label>`).join("")}
@@ -899,6 +1046,7 @@ function bulletinForm() {
       previousDate = nextDate;
     });
   }
+  $("openNoticeAdmin").onclick = () => openNoticeAdmin();
   $("bulletinForm").onsubmit = saveBulletin;
   if ($("deleteBulletin")) $("deleteBulletin").onclick = deleteBulletin;
   $("logoutAdmin").onclick = logoutAdmin;
@@ -1048,6 +1196,7 @@ async function initializeSupabase() {
       adminSession = session;
       setAdminButton();
     });
+    if (!$("noticesPage").classList.contains("hidden")) await loadNotices();
     await loadBulletins();
   } catch (error) {
     console.error("Supabase initialization failed:", error.message);

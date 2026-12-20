@@ -1,10 +1,11 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f5f1e8"><link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/icon.png"><title>기독교절기달력 · 은혜로운 기도원</title><style>
 *{box-sizing:border-box}body{margin:0;background:#f5f1e8;color:#241e20;font-family:system-ui,-apple-system,sans-serif}header,main,footer{max-width:1100px;margin:auto;padding:20px}header{display:flex;align-items:center;justify-content:space-between;color:#581d40;font-weight:800}button,input{font:inherit}button{cursor:pointer;border:1px solid #d4c7b6;border-radius:14px;background:#faf8f3;padding:12px;color:inherit}button:disabled{cursor:not-allowed;opacity:.55}button:focus-visible,input:focus-visible{outline:3px solid #b98e40;outline-offset:2px}.hero{padding:70px max(20px,calc((100vw - 1060px)/2));background:linear-gradient(125deg,#40132e,var(--season));color:white;position:relative;overflow:hidden}.hero:after{content:'✦';position:absolute;right:5%;bottom:-40px;font-size:200px;opacity:.12}.hero h1{font-size:clamp(36px,7vw,64px);margin:16px 0}.hero p{color:#eadde4}.eyebrow{font-size:13px;font-weight:800;letter-spacing:2px;color:#76234f}.hero .eyebrow{color:#dbc3d2}.toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}h2{font-size:clamp(26px,5vw,42px);margin:12px 0 24px}input{width:100%;padding:14px;border:1px solid #d4c7b6;border-radius:12px;background:#fffdf9;margin:8px 0 16px;min-width:0}.calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid #d4c7b6;border-radius:16px;overflow:hidden;background:#faf8f3}.weekday{text-align:center;padding:12px 0;color:#897c7e;font-weight:bold}.day{border:0;border-top:1px solid #ded5c8;border-right:1px solid #ded5c8;border-radius:0;min-height:88px;padding:7px 4px;text-align:left;display:flex;flex-direction:column;gap:4px;overflow:hidden;background:transparent}.day.selected{outline:2px solid #76234f;outline-offset:-2px;background:white}.day.other{opacity:.4}.day small{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%;margin-top:auto;font-weight:700}.day i{height:5px;border-radius:4px;margin-top:auto}.sun{color:#b03939}.sat{color:#356ba2}.detail{background:var(--detail);color:white;border-radius:20px;padding:24px;margin:24px 0}.detail h2{margin:12px 0}.detail section{border-top:1px solid #ffffff38;padding:20px 0}.detail p{line-height:1.7}.detail button{color:#241e20}.bulletin{border:1px solid #ffffff45;border-radius:14px;padding:16px;background:#ffffff12}.fields{display:grid;grid-template-columns:1fr 1fr;gap:14px}.fields small,.detail small{color:#e3d1db}.fields strong{display:block;margin-top:6px;overflow-wrap:anywhere}.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:#75696b;margin:10px 0 18px}.legend b{color:var(--c)}.colors{display:grid;grid-template-columns:1fr 1fr;gap:12px}.colors div{border:1px solid #d4c7b6;border-radius:12px;padding:16px;background:#faf8f3;border-left:8px solid var(--c)}a{color:inherit}dialog{border:1px solid #d4c7b6;border-radius:22px;background:#fffdf8;color:#241e20;width:min(95%,600px);max-height:90dvh;overflow:auto;padding:24px}dialog::backdrop{background:#30102088;backdrop-filter:blur(5px)}label{display:block;font-weight:650}.primary{background:#70204e;color:white;border:0}.danger{color:#8d2020;border-color:#b98787}.muted{color:#817477;font-size:13px;line-height:1.7}.nav{display:flex;gap:8px;flex-wrap:wrap}.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.hidden{display:none!important}footer{border-top:1px solid #d4c7b6;margin-top:30px}.status{white-space:pre-wrap;min-height:1.5em}.status.error{color:#a12828}.status.success{color:#376742}@media(min-width:850px){.layout{display:grid;grid-template-columns:1.2fr 1fr;gap:24px;align-items:start}.detail{margin-top:0}.day{min-height:100px}} 
 
-/* Main navigation: three equally sized, touch-friendly menu buttons. */
-.main-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:6px;margin:0 0 24px;border:1px solid #dcd0bd;border-radius:20px;background:#fdfaf5;box-shadow:0 4px 16px #581d4009}
+/* Main navigation: four equally sized, touch-friendly menu buttons. */
+.main-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:6px;margin:0 0 24px;border:1px solid #dcd0bd;border-radius:20px;background:#fdfaf5;box-shadow:0 4px 16px #581d4009}
 .main-nav button{display:flex;align-items:center;justify-content:center;gap:11px;min-width:0;min-height:66px;padding:12px 8px;border:1px solid transparent;border-radius:14px;background:transparent;color:#65465a;font-weight:750;font-size:17px;line-height:1.3;white-space:nowrap;transition:background-color .15s,color .15s,box-shadow .15s}
 .main-nav button[aria-pressed="true"]{background:#70204e;color:#fff;box-shadow:0 3px 7px #70204e22}
+.main-nav button[aria-pressed="false"]{background:#fffdf9;border-color:#ece4d9}
 @media(hover:hover){.main-nav button[aria-pressed="false"]:hover{background:#f1e8e9;color:#581d40}}
 .main-nav button:focus-visible{outline:3px solid #b98e40;outline-offset:1px;z-index:1}
 .nav-icon{display:block;position:relative;width:24px;height:24px;flex:0 0 24px;color:inherit}
@@ -16,8 +17,38 @@
 .nav-icon--cross:before,.nav-icon--cross:after{content:"";position:absolute;background:currentColor;border-radius:1.5px}
 .nav-icon--cross:before{width:3px;height:23px;top:0;left:10.5px}
 .nav-icon--cross:after{width:17px;height:3px;top:7px;left:3.5px}
-@media(max-width:560px){.main-nav{gap:4px;padding:5px;margin-bottom:20px;border-radius:17px}.main-nav button{flex-direction:column;gap:8px;min-height:72px;padding:10px 3px;font-size:clamp(12px,3.5vw,15px);border-radius:12px}.nav-icon{flex-basis:auto}}
+@media(max-width:560px){.main-nav{gap:4px;padding:5px;margin-bottom:20px;border-radius:17px}.main-nav button{flex-direction:column;gap:8px;min-height:72px;padding:10px 3px;font-size:clamp(11px,3.35vw,14px);border-radius:12px}.nav-icon{flex-basis:auto}}
 @media(prefers-reduced-motion:reduce){.main-nav button{transition:none}}
+.nav-icon--notice{width:21px;height:23px;flex-basis:21px;border:2px solid currentColor;border-radius:4px}
+.nav-icon--notice:before{content:"";position:absolute;width:12px;height:2px;left:3px;top:5px;background:currentColor;box-shadow:0 5px currentColor,0 10px currentColor}
+@media(max-width:360px){.main-nav button{white-space:normal;word-break:keep-all;font-size:11px}}
+#noticesPage{margin-top:24px}
+.notice-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+.notice-heading h2{margin:0}
+.notice-heading button{min-height:44px;font-size:14px}
+.notice-list{display:grid;gap:12px}
+.notice-card{border:1px solid #dcd0bd;border-radius:16px;background:#fffdf9;overflow:hidden}
+.notice-card[open]{border-color:#c5a5b7}
+.notice-card summary{display:flex;align-items:center;gap:12px;padding:18px;cursor:pointer;list-style:none}
+.notice-card summary::-webkit-details-marker{display:none}
+.notice-card summary:after{content:"";width:9px;height:9px;border-right:2px solid #70204e;border-bottom:2px solid #70204e;transform:rotate(45deg);flex:none;margin:0 4px 4px auto}
+.notice-card[open] summary:after{transform:rotate(225deg);margin-bottom:-4px}
+.notice-title{display:block;font-size:18px;font-weight:750;color:#40132e;overflow-wrap:anywhere;line-height:1.45}
+.notice-date{display:block;font-size:12px;color:#75696b;margin-top:5px}
+.notice-pinned{display:inline-block;background:#f0e0e9;color:#70204e;border-radius:6px;padding:4px 7px;font-weight:750;font-size:12px;margin-bottom:6px}
+.notice-body{border-top:1px solid #e9e1d6;padding:20px;margin:0;white-space:pre-wrap;line-height:1.8;overflow-wrap:anywhere}
+.notice-empty{border:1px solid #dcd0bd;border-radius:16px;background:#fffdf9;text-align:center;padding:36px 16px;color:#75696b;line-height:1.7}
+.notice-admin-link{width:100%;margin:0 0 16px;color:#581d40;border-color:#c5a5b7;font-weight:750}
+.notice-editor textarea{display:block;width:100%;min-height:180px;padding:12px;border:1px solid #d4c7b6;border-radius:12px;background:#fffdf9;color:inherit;font:inherit;line-height:1.65;resize:vertical;margin:8px 0 16px}
+.notice-editor textarea:focus-visible{outline:3px solid #b98e40;outline-offset:2px}
+.notice-editor .notice-pin-check{display:flex;align-items:center;gap:8px;margin:0 0 18px;font-weight:650}
+.notice-pin-check input{width:20px;height:20px;margin:0;accent-color:#70204e;flex:none}
+.notice-admin-item{display:flex;align-items:center;gap:12px;justify-content:space-between;border-top:1px solid #e9e1d6;padding:14px 0}
+.notice-admin-item>div{min-width:0}
+.notice-admin-item button{flex:none}
+.notice-admin-item .notice-title{font-size:16px}
+@media(max-width:400px){.notice-card summary{padding:14px}.notice-body{padding:15px}.notice-title{font-size:16px}}
+
 
 /* Prayer center visitor information */
 #introPage{margin-top:24px}
@@ -99,8 +130,13 @@
 </style></head><body><header><span>✦ 기독교절기달력</span><div><button id="settings">⚙ 설정</button> <button id="alerts">알림</button></div></header><div class="hero" id="hero"></div><main><nav class="nav main-nav" aria-label="주 메뉴">
   <button type="button" data-tab="calendarPage" aria-controls="calendarPage" aria-pressed="true"><span class="nav-icon nav-icon--calendar" aria-hidden="true"></span><span>달력</span></button>
   <button type="button" data-tab="youtubePage" aria-controls="youtubePage" aria-pressed="false"><span class="nav-icon nav-icon--video" aria-hidden="true"></span><span>유튜브</span></button>
+  <button type="button" data-tab="noticesPage" aria-controls="noticesPage" aria-pressed="false"><span class="nav-icon nav-icon--notice" aria-hidden="true"></span><span>공지사항</span></button>
   <button type="button" data-tab="introPage" aria-controls="introPage" aria-pressed="false"><span class="nav-icon nav-icon--cross" aria-hidden="true"></span><span>기도원 소개</span></button>
-</nav><div id="calendarPage"><p class="eyebrow">교회력 달력</p><div class="toolbar"><h2 id="month"></h2><div><button id="prev" aria-label="이전 달">이전</button> <button id="today">오늘</button> <button id="next" aria-label="다음 달">다음</button></div></div><input id="search" placeholder="장로교 절기 검색"><div id="results"></div><div class="legend"><span>🔴 일요일·공휴일</span><span>🔵 토요일</span><span>🟣 교회력 절기</span><span>🟤 한국교회 기념주일</span><span>목요·토요집회</span></div><div class="layout"><div class="calendar" id="calendar"></div><article class="detail" id="detail"></article></div><p class="eyebrow">색으로 읽는 교회력</p><h2>한 해의 믿음이<br>색을 따라 흐릅니다</h2><div class="colors"><div style="--c:#70204e">보라<br>기다림과 준비</div><div style="--c:#b98e40">흰색<br>기쁨과 영광</div><div style="--c:#456d50">초록<br>성장과 생명</div><div style="--c:#a83939">붉은색<br>성령과 열정</div></div></div><div id="youtubePage" class="hidden"></div><div id="introPage" class="hidden">
+</nav><div id="calendarPage"><p class="eyebrow">교회력 달력</p><div class="toolbar"><h2 id="month"></h2><div><button id="prev" aria-label="이전 달">이전</button> <button id="today">오늘</button> <button id="next" aria-label="다음 달">다음</button></div></div><input id="search" placeholder="장로교 절기 검색"><div id="results"></div><div class="legend"><span>🔴 일요일·공휴일</span><span>🔵 토요일</span><span>🟣 교회력 절기</span><span>🟤 한국교회 기념주일</span><span>목요·토요집회</span></div><div class="layout"><div class="calendar" id="calendar"></div><article class="detail" id="detail"></article></div><p class="eyebrow">색으로 읽는 교회력</p><h2>한 해의 믿음이<br>색을 따라 흐릅니다</h2><div class="colors"><div style="--c:#70204e">보라<br>기다림과 준비</div><div style="--c:#b98e40">흰색<br>기쁨과 영광</div><div style="--c:#456d50">초록<br>성장과 생명</div><div style="--c:#a83939">붉은색<br>성령과 열정</div></div></div><div id="youtubePage" class="hidden"></div>
+<section id="noticesPage" class="hidden" aria-labelledby="noticesHeading">
+  <div class="notice-heading"><h2 id="noticesHeading">공지사항</h2><button type="button" id="refreshNotices">새로고침</button></div>
+  <div id="noticesList" class="notice-list" aria-live="polite"><p class="notice-empty">공지사항을 불러오는 중입니다…</p></div>
+</section><div id="introPage" class="hidden">
   <nav class="intro-tabs" aria-label="기도원 소개 메뉴">
     <button type="button" data-intro-tab="introWorship" aria-controls="introWorship" aria-pressed="true">목사님·예배 소개</button>
     <button type="button" data-intro-tab="introDirections" aria-controls="introDirections" aria-pressed="false">약도·오시는 길</button>
