@@ -246,7 +246,7 @@ function render() {
             )
             .join("")}</div></div>`
         : ""
-    }<section><small>추천 말씀</small><h3>${v.verse}</h3><a href="https://www.bskorea.or.kr/" target="_blank" rel="noopener">대한성서공회에서 성경 열기 ↗</a></section><section><small>추천 교독문</small><p>${v.reading || "추후 등록"}</p><small>추천 찬송가</small><p>${v.hymns.join("<br>") || "추후 등록"}</p></section><section><small>설교 주제</small><h3>${v.theme}</h3><small>기도 주제</small><h3>${v.prayer}</h3></section><button onclick="openAlerts()">매일 절기 알림 설정</button>`;
+    }<button style="margin-top:16px" onclick="openAlerts()">매일 절기 알림 설정</button>`;
 }
 function modal(html) {
   const dialog = $("modal");
