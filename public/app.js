@@ -249,10 +249,17 @@ function render() {
     }<section><small>추천 말씀</small><h3>${v.verse}</h3><a href="https://www.bskorea.or.kr/" target="_blank" rel="noopener">대한성서공회에서 성경 열기 ↗</a></section><section><small>추천 교독문</small><p>${v.reading || "추후 등록"}</p><small>추천 찬송가</small><p>${v.hymns.join("<br>") || "추후 등록"}</p></section><section><small>설교 주제</small><h3>${v.theme}</h3><small>기도 주제</small><h3>${v.prayer}</h3></section><button onclick="openAlerts()">매일 절기 알림 설정</button>`;
 }
 function modal(html) {
-  $("modal").innerHTML =
-    '<button style="float:right" onclick="document.getElementById(\'modal\').close()">✕</button>' +
+  const dialog = $("modal");
+  const wasOpen = dialog.open;
+  const scrollTop = dialog.scrollTop;
+  dialog.innerHTML =
+    '<button id="dialogClose" type="button" aria-label="창 닫기" style="float:right">닫기 ✕</button>' +
     html;
-  $("modal").showModal();
+  $("dialogClose").onclick = () => {
+    if (dialog.open) dialog.close();
+  };
+  if (!wasOpen) dialog.showModal();
+  dialog.scrollTop = wasOpen ? scrollTop : 0;
 }
 $("prev").onclick = () => {
   view = date(view.getFullYear(), view.getMonth() - 1, 1);
@@ -555,6 +562,7 @@ function bulletinForm() {
         <button class="primary" id="saveBulletin" type="submit">${item.id ? "수정 저장" : "주보 등록"}</button>
         ${item.id ? '<button class="danger" id="deleteBulletin" type="button">주보 삭제</button>' : ""}
         <button id="logoutAdmin" type="button">로그아웃</button>
+        <button id="closeBulletin" type="button">닫기</button>
       </div>
       <p id="adminStatus" class="status" role="status" aria-live="polite"></p>
     </form>
@@ -563,6 +571,9 @@ function bulletinForm() {
   $("bulletinForm").onsubmit = saveBulletin;
   if ($("deleteBulletin")) $("deleteBulletin").onclick = deleteBulletin;
   $("logoutAdmin").onclick = logoutAdmin;
+  $("closeBulletin").onclick = () => {
+    if ($("modal").open) $("modal").close();
+  };
 }
 
 function bulletinPayload() {
@@ -585,12 +596,14 @@ function bulletinPayload() {
 
 async function saveBulletin(event) {
   event.preventDefault();
+  const form = $("bulletinForm");
+  const isCurrentForm = () => $("modal").open && $("bulletinForm") === form;
   const button = $("saveBulletin");
   button.disabled = true;
   setAdminStatus("저장 중입니다…");
   const payload = bulletinPayload();
-  const existingId = $("bulletinForm").dataset.bulletinId;
-  const originalDate = $("bulletinForm").dataset.originalDate;
+  const existingId = form.dataset.bulletinId;
+  const originalDate = form.dataset.originalDate;
   let query;
 
   if (existingId) {
@@ -605,7 +618,7 @@ async function saveBulletin(event) {
   const { data, error } = await query.select().single();
   button.disabled = false;
   if (error) {
-    setAdminStatus(authMessage(error), "error");
+    if (isCurrentForm()) setAdminStatus(authMessage(error), "error");
     return;
   }
 
@@ -618,32 +631,39 @@ async function saveBulletin(event) {
   );
   view = date(selected.getFullYear(), selected.getMonth(), 1);
   render();
-  bulletinForm();
-  setAdminStatus("주보를 저장했습니다.", "success");
+  if (isCurrentForm()) {
+    bulletinForm();
+    setAdminStatus("주보를 저장했습니다.", "success");
+  }
 }
 
 async function deleteBulletin() {
-  const serviceDate = $("bulletinForm").dataset.originalDate;
-  const existingId = $("bulletinForm").dataset.bulletinId;
+  const form = $("bulletinForm");
+  const isCurrentForm = () => $("modal").open && $("bulletinForm") === form;
+  const serviceDate = form.dataset.originalDate;
+  const existingId = form.dataset.bulletinId;
   if (!existingId) return;
   if (!window.confirm(`${serviceDate} 주보를 삭제하시겠습니까?`)) return;
 
-  $("deleteBulletin").disabled = true;
+  const button = $("deleteBulletin");
+  button.disabled = true;
   setAdminStatus("삭제 중입니다…");
   const { error } = await supabaseClient
     .from("bulletins")
     .delete()
     .eq("id", existingId);
   if (error) {
-    $("deleteBulletin").disabled = false;
-    setAdminStatus(authMessage(error), "error");
+    button.disabled = false;
+    if (isCurrentForm()) setAdminStatus(authMessage(error), "error");
     return;
   }
 
   delete bulletins[serviceDate];
   render();
-  bulletinForm();
-  setAdminStatus("주보를 삭제했습니다.", "success");
+  if (isCurrentForm()) {
+    bulletinForm();
+    setAdminStatus("주보를 삭제했습니다.", "success");
+  }
 }
 
 async function logoutAdmin() {
