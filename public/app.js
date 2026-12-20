@@ -194,6 +194,19 @@ const esc = (s) =>
         c
       ],
   );
+// Christmas has its own bulletin every year, regardless of weekday.
+function isChristmas(d) {
+  return d.getMonth() === 11 && d.getDate() === 25;
+}
+function bulletinService(d) {
+  if (isChristmas(d)) return "성탄절 예배";
+  const weekday = d.getDay();
+  return weekday === 0 ? "주일예배" : weekday === 4 ? "목요집회" : weekday === 6 ? "토요집회" : "";
+}
+function defaultBulletinTime(d) {
+  if (isChristmas(d)) return "";
+  return d.getDay() === 0 ? "11:00" : "20:00";
+}
 function render() {
   let t = info(now);
   $("hero").style.setProperty("--season", colors[t.color]);
@@ -214,7 +227,7 @@ function render() {
       h = fixed[key(d).slice(5)],
       b = document.createElement("button");
     b.className = `day ${w === 0 || h ? "sun" : w === 6 ? "sat" : ""} ${d.getMonth() !== view.getMonth() ? "other" : ""} ${key(d) === key(selected) ? "selected" : ""}`;
-    b.innerHTML = `<span>${d.getDate()}</span>${h ? `<small>${h}</small>` : ""}${v.comm ? `<small style="color:#98712d">${v.comm}</small>` : ""}${w === 0 ? `<small style="color:${colors[v.color]}">${v.name}</small>` : w === 4 || w === 6 ? `<small style="color:${w === 4 ? "#436383" : "#79644e"}">${w === 4 ? "목요" : "토요"}집회</small>` : `<i style="background:${colors[v.color]}"></i>`}`;
+    b.innerHTML = `<span>${d.getDate()}</span>${h ? `<small>${h}</small>` : ""}${v.comm ? `<small style="color:#98712d">${v.comm}</small>` : ""}${isChristmas(d) ? `<small style="color:${colors.white}">성탄절 예배</small>` : w === 0 ? `<small style="color:${colors[v.color]}">${v.name}</small>` : w === 4 || w === 6 ? `<small style="color:${w === 4 ? "#436383" : "#79644e"}">${w === 4 ? "목요" : "토요"}집회</small>` : `<i style="background:${colors[v.color]}"></i>`}`;
     b.onclick = () => {
       selected = d;
       view = date(d.getFullYear(), d.getMonth(), 1);
@@ -225,14 +238,13 @@ function render() {
   let v = info(selected),
     w = selected.getDay(),
     b = bulletins[key(selected)] || {},
-    service =
-      w === 0 ? "주일예배" : w === 4 ? "목요집회" : w === 6 ? "토요집회" : "";
+    service = bulletinService(selected);
   $("detail").style.setProperty("--detail", colors[v.color]);
   $("detail").innerHTML =
     `<small>${fmt(selected)}</small><h2>${v.comm || v.name}</h2><p>${v.desc}</p>${
       service
         ? `<div class="bulletin"><small>주보</small><h3>${esc(b.name || service)}</h3><div class="fields">${[
-            ["예배 시간", b.time || (w === 0 ? "11:00" : "20:00")],
+            ["예배 시간", b.time || defaultBulletinTime(selected)],
             ["설교 제목", b.title],
             ["본문 구절", b.verse],
             ["설교자", b.preacher],
@@ -750,11 +762,11 @@ function bulletinForm() {
   const serviceDate = key(selected);
   const item = bulletins[serviceDate] || {};
   const fields = [
-    ["name", "예배·집회 이름", item.name || ""],
+    ["name", "예배·집회 이름", item.name || (isChristmas(selected) ? "성탄절 예배" : "")],
     [
       "time",
       "예배 시간",
-      item.time || (selected.getDay() === 0 ? "11:00" : "20:00"),
+      item.time || defaultBulletinTime(selected),
     ],
     ["title", "설교 제목", item.title || ""],
     ["verse", "본문 구절", item.verse || ""],
@@ -781,6 +793,23 @@ function bulletinForm() {
     </form>
   `);
 
+  // When starting a new bulletin, adapt untouched defaults if the date is changed to/from Christmas.
+  if (!item.id) {
+    let previousDate = selected;
+    $("service_date").addEventListener("change", () => {
+      if (!$("service_date").value) return;
+      const [y, m, day] = $("service_date").value.split("-").map(Number);
+      const nextDate = date(y, m - 1, day);
+      if (isChristmas(previousDate) !== isChristmas(nextDate)) {
+        const name = $("bulletin_name");
+        const time = $("bulletin_time");
+        const previousName = isChristmas(previousDate) ? "성탄절 예배" : "";
+        if (name.value === previousName) name.value = isChristmas(nextDate) ? "성탄절 예배" : "";
+        if (time.value === defaultBulletinTime(previousDate)) time.value = defaultBulletinTime(nextDate);
+      }
+      previousDate = nextDate;
+    });
+  }
   $("bulletinForm").onsubmit = saveBulletin;
   if ($("deleteBulletin")) $("deleteBulletin").onclick = deleteBulletin;
   $("logoutAdmin").onclick = logoutAdmin;
