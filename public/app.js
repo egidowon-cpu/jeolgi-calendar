@@ -287,15 +287,20 @@ $("today").onclick = () => {
   view = date(now.getFullYear(), now.getMonth(), 1);
   render();
 };
-document
-  .querySelectorAll("[data-tab]")
-  .forEach(
-    (b) =>
-      (b.onclick = () =>
-        ["calendarPage", "youtubePage", "introPage"].forEach((id) =>
-          $(id).classList.toggle("hidden", id !== b.dataset.tab),
-        )),
-  );
+const mainTabs = Array.from(document.querySelectorAll("[data-tab]"));
+function selectMainTab(id) {
+  if (!mainTabs.some(button => button.dataset.tab === id)) return;
+  mainTabs.forEach(button => {
+    const active = button.dataset.tab === id;
+    button.setAttribute("aria-pressed", String(active));
+    const page = $(button.dataset.tab);
+    if (page) page.classList.toggle("hidden", !active);
+  });
+}
+mainTabs.forEach(button => button.addEventListener("click", () => {
+  selectMainTab(button.dataset.tab);
+}));
+if (mainTabs.length) selectMainTab("calendarPage");
 $("search").oninput = () => {
   let q = $("search").value.trim();
   $("results").replaceChildren();
