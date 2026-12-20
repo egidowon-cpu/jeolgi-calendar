@@ -26,14 +26,28 @@
 .map-dialog-bar button{padding:9px 12px;min-height:44px}
 .map-viewport{overflow:auto;max-height:calc(92dvh - 150px);border:1px solid #d4c7b6;border-radius:10px;background:white;overscroll-behavior:contain}
 .map-viewport img{display:block;width:100%;max-width:none;height:auto}
+
+.pastor-profile{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:center;margin-top:20px}
+.pastor-photo{display:block;width:min(100%,300px);height:auto;justify-self:center;border-radius:14px;border:1px solid #d4c7b6}
+.pastor-name span{display:block;font-size:14px;font-weight:650;color:#817477;margin-bottom:4px}
+.pastor-name strong{display:block;font-size:clamp(24px,4vw,34px);color:#581d40;line-height:1.3}
+.pastor-details .intro-info{margin-bottom:0}
+@media(min-width:700px){.pastor-profile{grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:32px;align-items:center}.pastor-photo{width:100%}}
+@media(max-width:699px){.pastor-name{text-align:center}}
 </style></head><body><header><span>✦ 기독교절기달력</span><div><button id="settings">⚙ 설정</button> <button id="alerts">알림</button></div></header><div class="hero" id="hero"></div><main><nav class="nav"><button data-tab="calendarPage">달력</button><button data-tab="youtubePage">유튜브</button><button data-tab="introPage">기도원 소개</button></nav><div id="calendarPage"><p class="eyebrow">교회력 달력</p><div class="toolbar"><h2 id="month"></h2><div><button id="prev" aria-label="이전 달">이전</button> <button id="today">오늘</button> <button id="next" aria-label="다음 달">다음</button></div></div><input id="search" placeholder="장로교 절기 검색"><div id="results"></div><div class="legend"><span>🔴 일요일·공휴일</span><span>🔵 토요일</span><span>🟣 교회력 절기</span><span>🟤 한국교회 기념주일</span><span>목요·토요집회</span></div><div class="layout"><div class="calendar" id="calendar"></div><article class="detail" id="detail"></article></div><p class="eyebrow">색으로 읽는 교회력</p><h2>한 해의 믿음이<br>색을 따라 흐릅니다</h2><div class="colors"><div style="--c:#70204e">보라<br>기다림과 준비</div><div style="--c:#b98e40">흰색<br>기쁨과 영광</div><div style="--c:#456d50">초록<br>성장과 생명</div><div style="--c:#a83939">붉은색<br>성령과 열정</div></div></div><div id="youtubePage" class="hidden"></div><div id="introPage" class="hidden">
   <nav class="intro-tabs" aria-label="기도원 소개 메뉴">
     <button type="button" data-intro-tab="introWorship" aria-controls="introWorship" aria-pressed="true">목사님·예배 소개</button>
     <button type="button" data-intro-tab="introDirections" aria-controls="introDirections" aria-pressed="false">약도·오시는 길</button>
   </nav>
   <section id="introWorship" class="intro-card" aria-label="목사님과 예배 소개">
-    <h2>은혜로운 기도원</h2><p>담임목사 박야곱</p>
-    <div class="intro-info"><div><strong>주일예배</strong>오전 11시</div><div><strong>목요·토요집회</strong>오후 8시</div></div>
+    <h2>은혜로운 기도원</h2>
+    <div class="pastor-profile">
+      <img class="pastor-photo" src="/pastor-park.webp" width="833" height="975" loading="lazy" decoding="async" alt="십자가 앞 강단에서 설교하는 박야곱 담임목사">
+      <div class="pastor-details">
+        <p class="pastor-name"><span>담임목사</span><strong>박야곱 목사</strong></p>
+        <div class="intro-info"><div><strong>주일예배</strong>오전 11시</div><div><strong>목요·토요집회</strong>오후 8시</div></div>
+      </div>
+    </div>
   </section>
   <section id="introDirections" class="intro-card" aria-labelledby="directionsHeading" hidden>
     <h3 id="directionsHeading">찾아오시는 길</h3>
