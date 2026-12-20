@@ -207,6 +207,26 @@ function defaultBulletinTime(d) {
   if (isChristmas(d)) return "";
   return d.getDay() === 0 ? "11:00" : "20:00";
 }
+// Use the same detail markup for public bulletins and the administrator preview.
+function bulletinDetailMarkup(d, bulletin = {}) {
+  const v = info(d);
+  const service = bulletinService(d);
+  return `<small>${esc(fmt(d))}</small><h2>${esc(v.comm || v.name)}</h2><p>${esc(v.desc)}</p>${
+    service
+      ? `<div class="bulletin"><small>주보</small><h3>${esc(bulletin.name || service)}</h3><div class="fields">${[
+          ["예배 시간", bulletin.time || defaultBulletinTime(d)],
+          ["설교 제목", bulletin.title],
+          ["본문 구절", bulletin.verse],
+          ["설교자", bulletin.preacher],
+          ["사회자", bulletin.leader],
+          ["준비찬양", bulletin.praise],
+          ["대표기도자", bulletin.prayer],
+        ]
+          .map(([label, value]) => `<div><small>${esc(label)}</small><strong>${esc(value || "등록 전")}</strong></div>`)
+          .join("")}</div></div>`
+      : ""
+  }`;
+}
 function render() {
   let t = info(now);
   $("hero").style.setProperty("--season", colors[t.color]);
@@ -235,30 +255,10 @@ function render() {
     };
     $("calendar").append(b);
   }
-  let v = info(selected),
-    w = selected.getDay(),
-    b = bulletins[key(selected)] || {},
-    service = bulletinService(selected);
+  const v = info(selected);
   $("detail").style.setProperty("--detail", colors[v.color]);
-  $("detail").innerHTML =
-    `<small>${fmt(selected)}</small><h2>${v.comm || v.name}</h2><p>${v.desc}</p>${
-      service
-        ? `<div class="bulletin"><small>주보</small><h3>${esc(b.name || service)}</h3><div class="fields">${[
-            ["예배 시간", b.time || defaultBulletinTime(selected)],
-            ["설교 제목", b.title],
-            ["본문 구절", b.verse],
-            ["설교자", b.preacher],
-            ["사회자", b.leader],
-            ["준비찬양", b.praise],
-            ["대표기도자", b.prayer],
-          ]
-            .map(
-              ([l, x]) =>
-                `<div><small>${l}</small><strong>${esc(x || "등록 전")}</strong></div>`,
-            )
-            .join("")}</div></div>`
-        : ""
-    }<button type="button" id="detailAlertButton" style="margin-top:16px">절기 알림 설정</button>`;
+  $("detail").innerHTML = bulletinDetailMarkup(selected, bulletins[key(selected)] || {}) +
+    '<button type="button" id="detailAlertButton" style="margin-top:16px">절기 알림 설정</button>';
   $("detailAlertButton").onclick = openAlerts;
 }
 function modal(html) {
@@ -1087,6 +1087,37 @@ function setupBulletinNameSuggestions() {
   }
 }
 
+// Open a second dialog rather than replacing the editor, so draft fields and the copy selection stay intact.
+function openBulletinPreview() {
+  const editor = $("bulletinForm");
+  const save = $("saveBulletin");
+  const dialog = $("bulletinPreviewDialog");
+  if (!editor || !save || save.disabled || dialog.open || !editor.reportValidity()) return;
+  const payload = bulletinPayload();
+  const previewDate = parseBulletinDate(payload.service_date);
+  if (!previewDate || payload.service_date !== editor.dataset.originalDate) {
+    setAdminStatus("예배 날짜를 먼저 선택한 다음 미리보기를 열어 주세요.", "error");
+    return;
+  }
+  const service = bulletinService(previewDate);
+  const season = info(previewDate);
+  $("bulletinPreviewCard").style.setProperty("--detail", colors[season.color]);
+  $("bulletinPreviewCard").innerHTML = bulletinDetailMarkup(previewDate, payload);
+  $("bulletinPreviewWarning").hidden = Boolean(service);
+  const previewSave = $("previewSaveBulletin");
+  previewSave.textContent = editor.dataset.bulletinId ? "수정 저장" : "주보 등록";
+  previewSave.hidden = !service;
+  previewSave.onclick = () => {
+    if (!dialog.open) return;
+    dialog.close();
+    if ($("modal").open && $("bulletinForm") === editor && !save.disabled) {
+      editor.requestSubmit(save);
+    }
+  };
+  dialog.showModal();
+  dialog.scrollTop = 0;
+}
+
 function bulletinForm() {
   const serviceDate = key(selected);
   const item = bulletins[serviceDate] || {};
@@ -1134,6 +1165,7 @@ function bulletinForm() {
       ${fields.map(([id, label, value]) => renderBulletinField(id, label, value)).join("")}
       <p class="muted bulletin-name-hint">설교자·사회자·대표기도자 입력란을 누르면 이전에 등록한 이름을 선택할 수 있습니다.</p>
       <div class="actions">
+        <button class="bulletin-preview-button" id="previewBulletin" type="button" aria-haspopup="dialog">미리보기</button>
         <button class="primary" id="saveBulletin" type="submit">${item.id ? "수정 저장" : "주보 등록"}</button>
         ${item.id ? '<button class="danger" id="deleteBulletin" type="button">주보 삭제</button>' : ""}
         <button id="logoutAdmin" type="button">로그아웃</button>
@@ -1177,6 +1209,7 @@ function bulletinForm() {
   };
   setupBulletinNameSuggestions();
   $("openNoticeAdmin").onclick = () => openNoticeAdmin();
+  $("previewBulletin").onclick = openBulletinPreview;
   $("bulletinForm").onsubmit = saveBulletin;
   if ($("deleteBulletin")) $("deleteBulletin").onclick = deleteBulletin;
   $("logoutAdmin").onclick = logoutAdmin;
@@ -1208,6 +1241,7 @@ async function saveBulletin(event) {
   const form = $("bulletinForm");
   const isCurrentForm = () => $("modal").open && $("bulletinForm") === form;
   const button = $("saveBulletin");
+  if (button.disabled) return;
   button.disabled = true;
   setAdminStatus("저장 중입니다…");
   const payload = bulletinPayload();
@@ -1219,6 +1253,7 @@ async function saveBulletin(event) {
     return;
   }
   $("service_date").disabled = true;
+  $("previewBulletin").disabled = true;
   let query;
 
   if (existingId) {
@@ -1232,7 +1267,10 @@ async function saveBulletin(event) {
 
   const { data, error } = await query.select().single();
   button.disabled = false;
-  if (isCurrentForm()) $("service_date").disabled = false;
+  if (isCurrentForm()) {
+    $("service_date").disabled = false;
+    $("previewBulletin").disabled = false;
+  }
   if (error) {
     if (isCurrentForm()) setAdminStatus(authMessage(error), "error");
     return;
@@ -1263,6 +1301,8 @@ async function deleteBulletin() {
 
   const button = $("deleteBulletin");
   button.disabled = true;
+  $("previewBulletin").disabled = true;
+  $("saveBulletin").disabled = true;
   setAdminStatus("삭제 중입니다…");
   const { error } = await supabaseClient
     .from("bulletins")
@@ -1270,7 +1310,11 @@ async function deleteBulletin() {
     .eq("id", existingId);
   if (error) {
     button.disabled = false;
-    if (isCurrentForm()) setAdminStatus(authMessage(error), "error");
+    if (isCurrentForm()) {
+      $("previewBulletin").disabled = false;
+      $("saveBulletin").disabled = false;
+      setAdminStatus(authMessage(error), "error");
+    }
     return;
   }
 

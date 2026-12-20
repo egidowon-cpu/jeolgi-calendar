@@ -142,6 +142,23 @@
 .person-suggestions button{font-size:14px;min-height:42px;color:#581d40;font-weight:650;padding:9px 12px;max-width:100%;overflow-wrap:anywhere;background:#fffdf9}
 .bulletin-name-hint{margin:0 0 16px}
 @media(max-width:400px){.bulletin-copy{padding:12px}.bulletin-copy-controls{flex-wrap:wrap}.bulletin-copy-controls select{flex-basis:100%}.bulletin-copy-controls button{width:100%}}
+
+/* Draft bulletin preview uses the public calendar detail card without changing the draft. */
+.bulletin-preview-button{color:#581d40;border-color:#c5a5b7;font-weight:750}
+#bulletinPreviewDialog{width:min(95%,600px);padding:clamp(16px,4vw,24px)}
+#bulletinPreviewDialog::backdrop{background:#30102066;backdrop-filter:blur(2px)}
+.bulletin-preview-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.bulletin-preview-heading h2{font-size:clamp(23px,5vw,32px);margin:0;color:#581d40}
+.bulletin-preview-heading button{flex:none;min-height:44px}
+#bulletinPreviewCard{margin:16px 0 20px;padding:clamp(16px,4vw,24px);overflow-wrap:anywhere}
+#bulletinPreviewCard h2{font-size:clamp(24px,5vw,40px)}
+#bulletinPreviewCard h3{overflow-wrap:anywhere}
+#bulletinPreviewWarning{padding:12px;border:1px solid #d8bd83;border-radius:12px;background:#f5ecd6;color:#72551e;line-height:1.6;font-size:14px}
+#bulletinPreviewWarning[hidden],#previewSaveBulletin[hidden]{display:none!important}
+.bulletin-preview-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.bulletin-preview-actions form,.bulletin-preview-actions>button{flex:1 1 140px}
+.bulletin-preview-actions button{min-height:48px;font-weight:750}
+.bulletin-preview-actions form button{width:100%}
 </style></head><body><header><span>✦ 기독교절기달력</span><div><button id="settings">⚙ 설정</button> <button id="alerts">알림</button></div></header><div class="hero" id="hero"></div><main><nav class="nav main-nav" aria-label="주 메뉴">
   <button type="button" data-tab="calendarPage" aria-controls="calendarPage" aria-pressed="true"><span class="nav-icon nav-icon--calendar" aria-hidden="true"></span><span>달력</span></button>
   <button type="button" data-tab="youtubePage" aria-controls="youtubePage" aria-pressed="false"><span class="nav-icon nav-icon--video" aria-hidden="true"></span><span>유튜브</span></button>
@@ -184,7 +201,21 @@
     </div>
     <p id="addressStatus" class="muted" role="status" aria-live="polite" hidden></p>
   </section>
-</div></main><footer>✦ 기독교절기달력 · 말씀과 함께 걷는 교회력<p class="muted">장로교 교회력의 일반적인 기준을 적용한 재구현 초안입니다. 음력 공휴일 및 대체공휴일은 아직 미포함입니다.</p><button id="admin">관리자 로그인</button></footer><dialog id="modal"></dialog><dialog id="mapDialog" aria-labelledby="mapDialogTitle">
+</div></main><footer>✦ 기독교절기달력 · 말씀과 함께 걷는 교회력<p class="muted">장로교 교회력의 일반적인 기준을 적용한 재구현 초안입니다. 음력 공휴일 및 대체공휴일은 아직 미포함입니다.</p><button id="admin">관리자 로그인</button></footer><dialog id="modal"></dialog>
+<dialog id="bulletinPreviewDialog" aria-labelledby="bulletinPreviewHeading">
+  <div class="bulletin-preview-heading">
+    <h2 id="bulletinPreviewHeading">주보 미리보기</h2>
+    <form method="dialog"><button type="submit" aria-label="미리보기 닫기" autofocus>닫기 ✕</button></form>
+  </div>
+  <p class="muted">실제 달력의 주보 화면입니다. 미리보기만으로는 저장되지 않습니다.</p>
+  <p id="bulletinPreviewWarning" hidden>이 날짜는 현재 주보 표시 대상이 아닙니다. 주일·목요·토요집회 또는 성탄절 예배 날짜를 확인하세요.</p>
+  <article class="detail" id="bulletinPreviewCard" aria-label="작성 중인 주보"></article>
+  <div class="bulletin-preview-actions">
+    <form method="dialog"><button type="submit">수정으로 돌아가기</button></form>
+    <button class="primary" id="previewSaveBulletin" type="button">주보 등록</button>
+  </div>
+</dialog>
+<dialog id="mapDialog" aria-labelledby="mapDialogTitle">
   <div class="map-dialog-bar"><h2 id="mapDialogTitle">기도원 약도</h2><div class="actions">
     <button id="mapZoomOut" type="button" aria-label="약도 축소">−</button>
     <button id="mapZoomIn" type="button" aria-label="약도 확대">＋</button>
