@@ -34,6 +34,35 @@
 .pastor-details .intro-info{margin-bottom:0}
 @media(min-width:700px){.pastor-profile{grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:32px;align-items:center}.pastor-photo{width:100%}}
 @media(max-width:699px){.pastor-name{text-align:center}}
+
+/* Alert preference panel */
+.alert-settings{clear:both;padding-top:8px}
+.alert-settings h2{font-size:clamp(24px,5vw,30px);margin:0 0 16px;color:#581d40}
+.alert-notice{border:1px solid #e1d0b1;background:#f5eddb;border-radius:12px;padding:12px 14px;margin-bottom:18px;color:#72551f;line-height:1.5}
+.alert-notice strong,.alert-notice span{display:block}
+.alert-notice span{font-size:13px;margin-top:4px}
+.alert-group{margin:0 0 18px;padding:0 14px;border:1px solid #d4c7b6;border-radius:16px;min-width:0;background:#faf8f3}
+.alert-group legend{padding:0 6px;color:#70204e;font-size:14px;font-weight:750}
+.alert-item{padding:14px 0}
+.alert-item+.alert-item{border-top:1px solid #e2d9cc}
+.alert-switch-label{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;font-weight:inherit;min-height:44px}
+.alert-switch-label strong,.alert-switch-label small{display:block}
+.alert-switch-label strong{font-size:16px;color:#241e20}
+.alert-switch-label small{font-size:12px;color:#817477;margin-top:5px;line-height:1.4}
+.alert-switch-label input[type="checkbox"]{width:50px;height:30px;min-width:50px;flex:0 0 50px;padding:0;margin:0;border:1px solid #bcb2aa;border-radius:99px;background:#d5cec5;appearance:none;-webkit-appearance:none;position:relative;cursor:pointer}
+.alert-switch-label input[type="checkbox"]:before{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:white;box-shadow:0 1px 3px #0002}
+.alert-switch-label input[type="checkbox"]:checked{background:#70204e;border-color:#70204e}
+.alert-switch-label input[type="checkbox"]:checked:before{transform:translateX(20px)}
+.alert-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,132px),1fr));gap:10px;margin-top:10px}
+.alert-options label{font-size:12px;color:#75696b}
+.alert-options select,.alert-options input{display:block;width:100%;min-width:0;min-height:44px;padding:9px 10px;margin:5px 0 0;font:inherit;font-size:16px;border:1px solid #d4c7b6;border-radius:10px;background:#fffdf9;color:#241e20}
+.alert-options select:focus-visible{outline:3px solid #b98e40;outline-offset:2px}
+.alert-options.inactive{opacity:.58}
+.alert-options :disabled{cursor:not-allowed}
+.alert-timezone{margin:0 0 14px}
+.alert-save-actions{display:grid;grid-template-columns:2fr 1fr;gap:10px}
+.alert-save-actions button{min-height:48px;font-weight:700}
+#alertSaveStatus{font-size:13px;line-height:1.5;margin:12px 0 0}
 </style></head><body><header><span>✦ 기독교절기달력</span><div><button id="settings">⚙ 설정</button> <button id="alerts">알림</button></div></header><div class="hero" id="hero"></div><main><nav class="nav"><button data-tab="calendarPage">달력</button><button data-tab="youtubePage">유튜브</button><button data-tab="introPage">기도원 소개</button></nav><div id="calendarPage"><p class="eyebrow">교회력 달력</p><div class="toolbar"><h2 id="month"></h2><div><button id="prev" aria-label="이전 달">이전</button> <button id="today">오늘</button> <button id="next" aria-label="다음 달">다음</button></div></div><input id="search" placeholder="장로교 절기 검색"><div id="results"></div><div class="legend"><span>🔴 일요일·공휴일</span><span>🔵 토요일</span><span>🟣 교회력 절기</span><span>🟤 한국교회 기념주일</span><span>목요·토요집회</span></div><div class="layout"><div class="calendar" id="calendar"></div><article class="detail" id="detail"></article></div><p class="eyebrow">색으로 읽는 교회력</p><h2>한 해의 믿음이<br>색을 따라 흐릅니다</h2><div class="colors"><div style="--c:#70204e">보라<br>기다림과 준비</div><div style="--c:#b98e40">흰색<br>기쁨과 영광</div><div style="--c:#456d50">초록<br>성장과 생명</div><div style="--c:#a83939">붉은색<br>성령과 열정</div></div></div><div id="youtubePage" class="hidden"></div><div id="introPage" class="hidden">
   <nav class="intro-tabs" aria-label="기도원 소개 메뉴">
     <button type="button" data-intro-tab="introWorship" aria-controls="introWorship" aria-pressed="true">목사님·예배 소개</button>

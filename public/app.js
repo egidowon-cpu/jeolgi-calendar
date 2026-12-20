@@ -246,7 +246,8 @@ function render() {
             )
             .join("")}</div></div>`
         : ""
-    }<button style="margin-top:16px" onclick="openAlerts()">매일 절기 알림 설정</button>`;
+    }<button type="button" id="detailAlertButton" style="margin-top:16px">절기 알림 설정</button>`;
+  $("detailAlertButton").onclick = openAlerts;
 }
 function modal(html) {
   const dialog = $("modal");
@@ -369,10 +370,120 @@ $("settings").onclick = () => {
     }
   };
 };
+// Notification preferences only; push delivery will be connected separately.
+const alertStorageKey = "jeolgi-alert-preferences-v1";
+const alertLeadMinutes = [10, 30, 60, 120, 180];
+function normalizeAlertPreferences(raw) {
+  const source = raw && typeof raw === "object" ? raw : {};
+  const flag = (value) => value === true;
+  const time = (value, fallback) =>
+    typeof value === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value) ? value : fallback;
+  const lead = (value) => alertLeadMinutes.includes(value) ? value : 60;
+  return {
+    season: { enabled: flag(source.season?.enabled), day: source.season?.day === "same" ? "same" : "before", time: time(source.season?.time, "19:00") },
+    sunday: { enabled: flag(source.sunday?.enabled), leadMinutes: lead(source.sunday?.leadMinutes) },
+    meeting: { enabled: flag(source.meeting?.enabled), leadMinutes: lead(source.meeting?.leadMinutes) },
+    daily: { enabled: flag(source.daily?.enabled), time: time(source.daily?.time, "07:00") },
+    bulletin: { enabled: flag(source.bulletin?.enabled) },
+    timezone: "Asia/Seoul"
+  };
+}
+function readAlertPreferences() {
+  try {
+    return normalizeAlertPreferences(JSON.parse(localStorage.getItem(alertStorageKey) || "null"));
+  } catch {
+    return normalizeAlertPreferences(null);
+  }
+}
+function alertLeadOptions(selected) {
+  return alertLeadMinutes.map(minutes => `<option value="${minutes}" ${minutes === selected ? "selected" : ""}>${minutes >= 60 ? (minutes / 60) + "시간 전" : minutes + "분 전"}</option>`).join("");
+}
 function openAlerts() {
-  modal(
-    "<h2>절기 알림 설정</h2><p>매일 푸시 알림은 서버 연결 후 제공됩니다. 현재 버전에서는 실제 알림이 발송되지 않습니다.</p>",
-  );
+  const prefs = readAlertPreferences();
+  const check = (name, title, description) => `
+    <label class="alert-switch-label" for="alert-${name}">
+      <span><strong>${title}</strong><small>${description}</small></span>
+      <input type="checkbox" role="switch" id="alert-${name}" aria-controls="alert-options-${name}" ${prefs[name].enabled ? "checked" : ""}>
+    </label>`;
+  const opts = (name, fields) => `<div class="alert-options" id="alert-options-${name}">${fields}</div>`;
+  modal(`
+    <div class="alert-settings">
+      <h2>절기 알림 설정</h2>
+      <div class="alert-notice" role="note"><strong>알림 발송 준비 중</strong><span>현재는 원하는 알림 설정만 이 기기에 저장합니다. 실제 알림은 아직 발송되지 않아요.</span></div>
+      <form id="alertPreferencesForm">
+        <fieldset class="alert-group">
+          <legend>절기 및 말씀</legend>
+          <div class="alert-item">
+            ${check("season", "주요 기독교 절기", "성탄절·부활절 등 주요 절기")}
+            ${opts("season", `<label>알림 날짜<select id="alert-season-day"><option value="before" ${prefs.season.day === "before" ? "selected" : ""}>절기 전날</option><option value="same" ${prefs.season.day === "same" ? "selected" : ""}>절기 당일</option></select></label><label>알림 시간<input type="time" id="alert-season-time" value="${prefs.season.time}" required></label>`)}
+          </div>
+          <div class="alert-item">
+            ${check("daily", "매일의 교회력", "오늘의 절기와 말씀")}
+            ${opts("daily", `<label>알림 시간<input type="time" id="alert-daily-time" value="${prefs.daily.time}" required></label>`)}
+          </div>
+        </fieldset>
+        <fieldset class="alert-group">
+          <legend>예배 및 집회</legend>
+          <div class="alert-item">
+            ${check("sunday", "주일예배", "주일 오전 11시 예배")}
+            ${opts("sunday", `<label>예배 시작<select id="alert-sunday-lead">${alertLeadOptions(prefs.sunday.leadMinutes)}</select></label>`)}
+          </div>
+          <div class="alert-item">
+            ${check("meeting", "목요·토요집회", "목요일·토요일 오후 8시 집회")}
+            ${opts("meeting", `<label>집회 시작<select id="alert-meeting-lead">${alertLeadOptions(prefs.meeting.leadMinutes)}</select></label>`)}
+          </div>
+          <div class="alert-item">
+            <label class="alert-switch-label" for="alert-bulletin"><span><strong>주보 등록</strong><small>새로운 주보가 등록될 때</small></span><input type="checkbox" role="switch" id="alert-bulletin" ${prefs.bulletin.enabled ? "checked" : ""}></label>
+          </div>
+        </fieldset>
+        <p class="muted alert-timezone">모든 시간은 한국 표준시(KST) 기준입니다.</p>
+        <div class="alert-save-actions">
+          <button class="primary" type="submit" id="saveAlertPreferences">설정 저장</button>
+          <button type="button" id="closeAlertPreferences">닫기</button>
+        </div>
+        <p id="alertSaveStatus" class="status" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+  `);
+  const form = $("alertPreferencesForm");
+  const sync = (name) => {
+    const enabled = $("alert-" + name).checked;
+    const options = $("alert-options-" + name);
+    options.querySelectorAll("input,select").forEach(control => { control.disabled = !enabled; });
+    options.classList.toggle("inactive", !enabled);
+  };
+  ["season", "daily", "sunday", "meeting"].forEach(name => {
+    const toggle = $("alert-" + name);
+    toggle.addEventListener("change", () => sync(name));
+    sync(name);
+  });
+  form.addEventListener("change", () => {
+    const status = $("alertSaveStatus");
+    status.textContent = "";
+    status.className = "status";
+  });
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    const status = $("alertSaveStatus");
+    const next = normalizeAlertPreferences({
+      season: { enabled: $("alert-season").checked, day: $("alert-season-day").value, time: $("alert-season-time").value },
+      daily: { enabled: $("alert-daily").checked, time: $("alert-daily-time").value },
+      sunday: { enabled: $("alert-sunday").checked, leadMinutes: Number($("alert-sunday-lead").value) },
+      meeting: { enabled: $("alert-meeting").checked, leadMinutes: Number($("alert-meeting-lead").value) },
+      bulletin: { enabled: $("alert-bulletin").checked }
+    });
+    try {
+      localStorage.setItem(alertStorageKey, JSON.stringify(next));
+      status.className = "status success";
+      status.textContent = "설정을 저장했습니다. 실제 알림은 발송 기능 연결 후 이용할 수 있습니다.";
+    } catch {
+      status.className = "status error";
+      status.textContent = "설정을 저장하지 못했습니다. 브라우저의 저장 공간을 확인해 주세요.";
+    }
+  };
+  $("closeAlertPreferences").onclick = () => {
+    if ($("modal").open) $("modal").close();
+  };
 }
 $("alerts").onclick = openAlerts;
 $("admin").onclick = () => {
