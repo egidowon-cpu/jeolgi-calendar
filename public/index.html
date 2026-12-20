@@ -127,6 +127,21 @@
 #deviceNotificationStatus:empty{display:none}
 #disconnectDeviceNotification{width:100%;margin-top:12px;min-height:44px;font-weight:650}
 #disconnectDeviceNotification[hidden]{display:none!important}
+
+/* Bulletin editor: copy from history and touch-friendly name suggestions. */
+.bulletin-copy{border:1px solid #d4c7b6;background:#f7f2eb;border-radius:16px;padding:16px;margin:0 0 22px}
+.bulletin-copy h3{font-size:18px;color:#581d40;margin:0 0 12px}
+.bulletin-copy label{font-size:13px;color:#65465a}
+.bulletin-copy-controls{display:flex;gap:8px;align-items:stretch;margin:8px 0 0}
+.bulletin-copy-controls select{flex:1;min-width:0;max-width:100%;min-height:46px;font:inherit;padding:10px;border:1px solid #d4c7b6;border-radius:12px;background:#fffdf9;color:#241e20}
+.bulletin-copy-controls button{flex:0 0 auto;min-height:46px;font-weight:750;color:#581d40}
+.bulletin-copy-controls select:focus-visible{outline:3px solid #b98e40;outline-offset:2px}
+.bulletin-copy .muted{margin:10px 0 0}
+.person-suggestions{display:flex;flex-wrap:wrap;gap:8px;margin:-7px 0 16px;padding:8px;background:#f5f1e8;border:1px solid #e3d9cd;border-radius:12px}
+.person-suggestions[hidden]{display:none!important}
+.person-suggestions button{font-size:14px;min-height:42px;color:#581d40;font-weight:650;padding:9px 12px;max-width:100%;overflow-wrap:anywhere;background:#fffdf9}
+.bulletin-name-hint{margin:0 0 16px}
+@media(max-width:400px){.bulletin-copy{padding:12px}.bulletin-copy-controls{flex-wrap:wrap}.bulletin-copy-controls select{flex-basis:100%}.bulletin-copy-controls button{width:100%}}
 </style></head><body><header><span>✦ 기독교절기달력</span><div><button id="settings">⚙ 설정</button> <button id="alerts">알림</button></div></header><div class="hero" id="hero"></div><main><nav class="nav main-nav" aria-label="주 메뉴">
   <button type="button" data-tab="calendarPage" aria-controls="calendarPage" aria-pressed="true"><span class="nav-icon nav-icon--calendar" aria-hidden="true"></span><span>달력</span></button>
   <button type="button" data-tab="youtubePage" aria-controls="youtubePage" aria-pressed="false"><span class="nav-icon nav-icon--video" aria-hidden="true"></span><span>유튜브</span></button>

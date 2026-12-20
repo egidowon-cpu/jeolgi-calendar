@@ -993,9 +993,105 @@ function loginForm() {
   };
 }
 
+// Reuse previously saved bulletin information without writing to the database.
+const bulletinFieldKeys = ["name", "time", "title", "verse", "preacher", "leader", "praise", "prayer"];
+const bulletinPersonFields = ["preacher", "leader", "prayer"];
+function parseBulletinDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) return null;
+  const [y, m, d] = value.split("-").map(Number);
+  const parsed = date(y, m - 1, d);
+  return key(parsed) === value ? parsed : null;
+}
+function bulletinHistory(before = "") {
+  return Object.values(bulletins)
+    .filter(item => item.id && parseBulletinDate(item.service_date) && (!before || item.service_date < before))
+    .sort((a, b) => b.service_date.localeCompare(a.service_date));
+}
+function preferredBulletinSource(target, history) {
+  const targetDate = parseBulletinDate(target);
+  if (!targetDate) return "";
+  const sameKind = history.filter(item => {
+    const sourceDate = parseBulletinDate(item.service_date);
+    if (!sourceDate) return false;
+    return isChristmas(targetDate)
+      ? isChristmas(sourceDate)
+      : !isChristmas(sourceDate) && sourceDate.getDay() === targetDate.getDay();
+  });
+  return (sameKind.find(item => item.service_date === key(add(targetDate, -7))) || sameKind[0])?.service_date || "";
+}
+function personSearchKey(value) {
+  return String(value || "").normalize("NFKC").toLocaleLowerCase("ko-KR").replace(/\s+/g, "");
+}
+function bulletinNameSuggestions(field, input) {
+  const history = bulletinHistory();
+  const query = personSearchKey(input);
+  const seen = new Set();
+  const result = [];
+  // Prefer previously used names for this role, then include people from other roles.
+  for (const role of [field, ...bulletinPersonFields.filter(name => name !== field)]) {
+    for (const item of history) {
+      const label = String(item[role] || "").trim();
+      const normalized = personSearchKey(label);
+      if (!normalized || normalized === query || !normalized.includes(query) || seen.has(normalized)) continue;
+      seen.add(normalized);
+      result.push(label);
+      if (result.length === 6) return result;
+    }
+  }
+  return result;
+}
+function renderBulletinField(id, label, value) {
+  const person = bulletinPersonFields.includes(id);
+  const input = `<label for="bulletin_${id}">${esc(label)}</label><input id="bulletin_${id}" maxlength="300" value="${esc(value)}"${person ? ' autocomplete="off" autocapitalize="off"' : ""}>`;
+  return person
+    ? `<div class="bulletin-person-field" id="person_${id}">${input}<div class="person-suggestions" id="suggestions_${id}" role="group" aria-label="${esc(label)} 추천 이름" hidden></div></div>`
+    : `<div>${input}</div>`;
+}
+function setupBulletinNameSuggestions() {
+  for (const field of bulletinPersonFields) {
+    const input = $(`bulletin_${field}`);
+    const group = $(`person_${field}`);
+    const panel = $(`suggestions_${field}`);
+    const show = () => {
+      const values = bulletinNameSuggestions(field, input.value);
+      panel.replaceChildren();
+      panel.hidden = values.length === 0;
+      for (const name of values) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = name;
+        // Keep the input focused on touch devices until the suggestion is selected.
+        button.addEventListener("pointerdown", event => event.preventDefault());
+        button.onclick = () => {
+          input.value = name;
+          input.focus();
+          panel.hidden = true;
+        };
+        panel.append(button);
+      }
+    };
+    input.addEventListener("focus", show);
+    input.addEventListener("input", show);
+    group.addEventListener("focusout", event => {
+      if (!group.contains(event.relatedTarget)) panel.hidden = true;
+    });
+    group.addEventListener("keydown", event => {
+      if (event.key === "Escape" && !panel.hidden) {
+        event.preventDefault();
+        event.stopPropagation();
+        panel.hidden = true;
+        input.focus();
+        panel.hidden = true;
+      }
+    });
+  }
+}
+
 function bulletinForm() {
   const serviceDate = key(selected);
   const item = bulletins[serviceDate] || {};
+  const history = bulletinHistory(serviceDate);
+  const preferredSource = preferredBulletinSource(serviceDate, history);
   const fields = [
     ["name", "예배·집회 이름", item.name || (isChristmas(selected) ? "성탄절 예배" : "")],
     [
@@ -1018,7 +1114,25 @@ function bulletinForm() {
     <button id="openNoticeAdmin" class="notice-admin-link" type="button">공지사항 관리 →</button>
     <form id="bulletinForm" data-bulletin-id="${item.id || ""}" data-original-date="${serviceDate}">
       <label>예배 날짜<input id="service_date" type="date" value="${serviceDate}" required></label>
-      ${fields.map(([id, label, value]) => `<label>${label}<input id="bulletin_${id}" maxlength="300" value="${esc(value)}"></label>`).join("")}
+      <div class="bulletin-copy">
+        <h3>이전 주보 불러오기</h3>
+        <label for="bulletinCopySource">복사할 주보</label>
+        <div class="bulletin-copy-controls">
+          <select id="bulletinCopySource" ${history.length ? "" : "disabled"}>
+            <option value="">${history.length ? "이전 주보 선택" : "이전에 저장한 주보가 없습니다"}</option>
+            ${history.map(source => {
+              const sourceDate = parseBulletinDate(source.service_date);
+              const label = source.name || bulletinService(sourceDate) || "예배";
+              const sameWeek = key(add(selected, -7)) === source.service_date;
+              return `<option value="${esc(source.service_date)}"${source.service_date === preferredSource ? " selected" : ""}>${esc(source.service_date + " · " + label + (sameWeek ? " (지난주)" : ""))}</option>`;
+            }).join("")}
+          </select>
+          <button id="copyBulletin" type="button" ${preferredSource ? "" : "disabled"}>불러오기</button>
+        </div>
+        <p class="muted">선택한 예배 날짜는 유지됩니다. 불러온 내용을 확인하고 저장하세요.</p>
+      </div>
+      ${fields.map(([id, label, value]) => renderBulletinField(id, label, value)).join("")}
+      <p class="muted bulletin-name-hint">설교자·사회자·대표기도자 입력란을 누르면 이전에 등록한 이름을 선택할 수 있습니다.</p>
       <div class="actions">
         <button class="primary" id="saveBulletin" type="submit">${item.id ? "수정 저장" : "주보 등록"}</button>
         ${item.id ? '<button class="danger" id="deleteBulletin" type="button">주보 삭제</button>' : ""}
@@ -1029,23 +1143,39 @@ function bulletinForm() {
     </form>
   `);
 
-  // When starting a new bulletin, adapt untouched defaults if the date is changed to/from Christmas.
-  if (!item.id) {
-    let previousDate = selected;
-    $("service_date").addEventListener("change", () => {
-      if (!$("service_date").value) return;
-      const [y, m, day] = $("service_date").value.split("-").map(Number);
-      const nextDate = date(y, m - 1, day);
-      if (isChristmas(previousDate) !== isChristmas(nextDate)) {
-        const name = $("bulletin_name");
-        const time = $("bulletin_time");
-        const previousName = isChristmas(previousDate) ? "성탄절 예배" : "";
-        if (name.value === previousName) name.value = isChristmas(nextDate) ? "성탄절 예배" : "";
-        if (time.value === defaultBulletinTime(previousDate)) time.value = defaultBulletinTime(nextDate);
-      }
-      previousDate = nextDate;
-    });
-  }
+  const initialValues = new Map(bulletinFieldKeys.map(field => [field, $(`bulletin_${field}`).value]));
+  const edited = () => bulletinFieldKeys.some(field => $(`bulletin_${field}`).value !== initialValues.get(field));
+  // Date changes select a different record, instead of silently moving or overwriting an existing record.
+  $("service_date").addEventListener("change", () => {
+    const value = $("service_date").value;
+    const nextDate = parseBulletinDate(value);
+    if (!nextDate || value === serviceDate) return;
+    if (edited() && !window.confirm("저장하지 않은 주보 내용이 있습니다. 다른 날짜로 이동하시겠습니까?")) {
+      $("service_date").value = serviceDate;
+      return;
+    }
+    selected = nextDate;
+    view = date(selected.getFullYear(), selected.getMonth(), 1);
+    render();
+    bulletinForm();
+    $("modal").scrollTop = 0;
+  });
+  const sourceSelect = $("bulletinCopySource");
+  const copyButton = $("copyBulletin");
+  sourceSelect.addEventListener("change", () => { copyButton.disabled = !sourceSelect.value; });
+  copyButton.onclick = () => {
+    const source = history.find(record => record.service_date === sourceSelect.value);
+    if (!source) return;
+    if (item.id || edited()) {
+      if (!window.confirm("현재 작성 중인 내용을 이전 주보 내용으로 바꾸시겠습니까? 저장하기 전까지 기존 주보는 변경되지 않습니다.")) return;
+    }
+    for (const field of bulletinFieldKeys) {
+      $(`bulletin_${field}`).value = String(source[field] ?? "");
+    }
+    for (const field of bulletinPersonFields) $(`suggestions_${field}`).hidden = true;
+    setAdminStatus(`${source.service_date} 주보를 불러왔습니다. 예배 날짜·시간과 내용을 확인한 다음 저장하세요.`, "success");
+  };
+  setupBulletinNameSuggestions();
   $("openNoticeAdmin").onclick = () => openNoticeAdmin();
   $("bulletinForm").onsubmit = saveBulletin;
   if ($("deleteBulletin")) $("deleteBulletin").onclick = deleteBulletin;
@@ -1083,6 +1213,12 @@ async function saveBulletin(event) {
   const payload = bulletinPayload();
   const existingId = form.dataset.bulletinId;
   const originalDate = form.dataset.originalDate;
+  if (payload.service_date !== originalDate) {
+    button.disabled = false;
+    setAdminStatus("예배 날짜를 먼저 선택한 다음 주보를 저장해 주세요.", "error");
+    return;
+  }
+  $("service_date").disabled = true;
   let query;
 
   if (existingId) {
@@ -1096,6 +1232,7 @@ async function saveBulletin(event) {
 
   const { data, error } = await query.select().single();
   button.disabled = false;
+  if (isCurrentForm()) $("service_date").disabled = false;
   if (error) {
     if (isCurrentForm()) setAdminStatus(authMessage(error), "error");
     return;
