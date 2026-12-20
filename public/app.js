@@ -726,3 +726,43 @@ async function initializeSupabase() {
 
 $("admin").onclick = openAdmin;
 initializeSupabase();
+
+
+// Visitor map and address controls (separate from the administrator dialog).
+const mapDialog = $("mapDialog");
+const mapViewport = $("mapViewport");
+let mapZoom = 1;
+function setMapZoom(value) {
+  const previous = mapZoom;
+  const left = mapViewport.scrollLeft + mapViewport.clientWidth / 2;
+  const top = mapViewport.scrollTop + mapViewport.clientHeight / 2;
+  mapZoom = Math.max(1, Math.min(3, value));
+  $("mapLarge").style.width = (mapZoom * 100) + "%";
+  $("mapZoomOut").disabled = mapZoom === 1;
+  $("mapZoomIn").disabled = mapZoom === 3;
+  mapViewport.scrollLeft = mapZoom === 1 ? 0 : left * mapZoom / previous - mapViewport.clientWidth / 2;
+  mapViewport.scrollTop = mapZoom === 1 ? 0 : top * mapZoom / previous - mapViewport.clientHeight / 2;
+}
+$("openMap")?.addEventListener("click", () => {
+  if (mapDialog.open) return;
+  mapDialog.showModal();
+  setMapZoom(1);
+});
+$("mapZoomOut")?.addEventListener("click", () => setMapZoom(mapZoom - 0.5));
+$("mapZoomIn")?.addEventListener("click", () => setMapZoom(mapZoom + 0.5));
+$("copyAddress")?.addEventListener("click", async () => {
+  const address = $("prayerAddress");
+  const status = $("addressStatus");
+  status.hidden = false;
+  try {
+    await navigator.clipboard.writeText(address.textContent);
+    status.textContent = "주소를 복사했습니다.";
+  } catch {
+    const selection = window.getSelection();
+    const range = document.createRange();
+    range.selectNodeContents(address);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    status.textContent = "주소를 선택했습니다. 길게 눌러 복사하세요.";
+  }
+});
